@@ -43,6 +43,7 @@ static int parse_iso(const char *s, uint32_t *out)
     return 1;
 }
 
+/* Valeur numerique d'une balise <nom>, avec ou sans prefixe d'espace de noms, dans [blk, end). */
 static int tag_num(const char *blk, const char *end, const char *name, double *out)
 {
     size_t n = strlen(name);
@@ -208,6 +209,8 @@ void sim_seek_pos(sim_t *s, float pos_m)
 void sim_next_climb(sim_t *s, int dir)
 {
     float p = s->pos_m[s->idx];
+    /* sim_seek_pos se place sur le premier point a la distance demandee, donc jusqu'a un pas plus loin.
+     * Pour 'precedente', on ignore cet ecart (sinon on retombe sur la meme montee et on reste bloque). */
     float slack = s->idx > 0 ? p - s->pos_m[s->idx - 1] : 0.0f;
     if (slack < 1.0f) slack = 1.0f;
     if (slack > 50.0f) slack = 50.0f;
