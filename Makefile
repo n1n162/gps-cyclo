@@ -36,8 +36,18 @@ cols-format-test: $(BUILD)/test_cols_format
 $(BUILD)/test_osm_guidance: tests/test_osm_guidance.c core/osm_guidance.c core/osm_guidance.h | $(BUILD)
 	$(CC) $(CFLAGS) tests/test_osm_guidance.c core/osm_guidance.c -lm -o $@
 
-gcr1-test: $(BUILD)/test_osm_guidance
+# Lecture d'un GCR1 produit par le script Python (detecte un desaccord de format ecrivain / lecteur).
+$(BUILD)/test_osm_guidance_file: tests/test_osm_guidance_file.c core/osm_guidance.c core/osm_guidance.h | $(BUILD)
+	$(CC) $(CFLAGS) tests/test_osm_guidance_file.c core/osm_guidance.c -lm -o $@
+
+$(BUILD)/gcr1/fixture.gcr1: tests/make_gcr1_fixture.py tools/route_to_gcr1.py | $(BUILD)
+	mkdir -p $(BUILD)/gcr1
+	python3 tests/make_gcr1_fixture.py $(BUILD)/gcr1/route.geojson
+	python3 tools/route_to_gcr1.py $(BUILD)/gcr1/route.geojson $@
+
+gcr1-test: $(BUILD)/test_osm_guidance $(BUILD)/test_osm_guidance_file $(BUILD)/gcr1/fixture.gcr1
 	$(BUILD)/test_osm_guidance
+	$(BUILD)/test_osm_guidance_file $(BUILD)/gcr1/fixture.gcr1
 	python3 tests/test_route_to_gcr1.py
 	python3 tests/test_gpx_to_osm_route.py
 

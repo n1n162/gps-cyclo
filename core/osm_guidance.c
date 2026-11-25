@@ -1,6 +1,10 @@
 #include "osm_guidance.h"
 #include <string.h>
 
+/* Partie fixe d'un enregistrement GCR1 : type (1 octet), distance depuis le depart en m (4),
+ * latitude (4), longitude (4), petit-boutiste. Source de verite : tools/route_to_gcr1.py. */
+#define GCR1_FIXED_SIZE 13
+
 static int read_exact(osm_guidance_read_fn read, void *ctx, uint32_t offset,
                       void *dst, uint32_t len)
 {
@@ -41,7 +45,7 @@ int osm_guidance_load(osm_guidance_read_fn read, void *ctx,
 
     uint32_t offset = 8;
     for (uint32_t i = 0; i < count; i++) {
-        uint8_t fixed[14];
+        uint8_t fixed[GCR1_FIXED_SIZE];
         if (read_exact(read, ctx, offset, fixed, sizeof fixed) != 0) return -1;
         offset += sizeof fixed;
 
@@ -58,14 +62,16 @@ int osm_guidance_load(osm_guidance_read_fn read, void *ctx,
         uint16_t from_len = le16(lens);
         uint16_t to_len = le16(lens + 2);
 
-        if (from_len >= OSM_GUIDANCE_MAX_NAME) from_len = OSM_GUIDANCE_MAX_NAME - 1;
-        if (to_len >= OSM_GUIDANCE_MAX_NAME) to_len = OSM_GUIDANCE_MAX_NAME - 1;
-        if (read_exact(read, ctx, offset, m->from_name, from_len) != 0) return -1;
+        /* On lit au plus MAX_NAME - 1 octets, mais on avance de la longueur annoncee dans le fichier,
+         * sinon un nom trop long decalerait la lecture des enregistrements suivants. */
+        uint16_t from_keep = from_len < OSM_GUIDANCE_MAX_NAME ? from_len : OSM_GUIDANCE_MAX_NAME - 1;
+        uint16_t to_keep = to_len < OSM_GUIDANCE_MAX_NAME ? to_len : OSM_GUIDANCE_MAX_NAME - 1;
+        if (read_exact(read, ctx, offset, m->from_name, from_keep) != 0) return -1;
         offset += from_len;
-        m->from_name[from_len] = '\0';
-        if (read_exact(read, ctx, offset, m->to_name, to_len) != 0) return -1;
+        m->from_name[from_keep] = '\0';
+        if (read_exact(read, ctx, offset, m->to_name, to_keep) != 0) return -1;
         offset += to_len;
-        m->to_name[to_len] = '\0';
+        m->to_name[to_keep] = '\0';
     }
 
     out->items = items;
