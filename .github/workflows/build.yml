@@ -11,6 +11,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Installer les dépendances Python
-        run: python3 -m pip install garmin-fit-sdk fitdecode
+        run: python3 -m pip install -r requirements.txt
       - name: Build and run tests
         run: make test
