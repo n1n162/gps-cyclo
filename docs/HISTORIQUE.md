@@ -31,6 +31,8 @@ Le dépôt commence le 4 novembre 2026 par un import de 96 fichiers (33 615 lign
 | 21 novembre 2026 | `02def03` | `.gitignore` étendu (B07), branche `tests/jeu-synthetique` |
 | 22 novembre 2026 | `2fcd58e`, `bd81964`, `9802c19`, `4d2ffed` | README, `CLAUDE.md`, `ARCHITECTURE.md`, `cols.md`, `simulateur.md`, `TESTS.md`, `BUGS_CONNUS.md`, `HISTORIQUE.md`, `ROADMAP.md`, `ETAT_DU_PROJET.md` et `DECISIONS.md` (D15) alignés, branche `tests/jeu-synthetique` |
 | 22 novembre 2026 | `65ad3c0` | PR #6 fusionnée : jeu de test fictif, correctif du simulateur, `.gitignore` étendu, documentation alignée |
+| 23 novembre 2026 | `14b1852` à `e2f2135` (24 commits) | Branche `feat/true-guidance` : map-matching GPX vers OSM, format et lecteur GCR1, moteur du simulateur, CI GitHub Actions. Aucune PR ouverte |
+| 25 novembre 2026 | patch non commité | Correctifs GCR1 : lecteur C (D16), distance des manoeuvres (D17), capacité du simulateur (D18), `requirements.txt`, commentaires du simulateur restaurés (B13 à B16) |
 
 ## Remise en ordre du dépôt (19 au 22 novembre 2026)
 

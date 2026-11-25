@@ -57,7 +57,7 @@ Mesures -> core/fit -> fichier FIT
 | Format | Fichiers | Statut |
 |---|---|---|
 | GVT1 | `core/gvt.*`, `tools/osm_to_gvt.py`, `docs/carte.md` | Actif dans l'interface et le simulateur |
-| GCR1 | `core/osm_guidance.*`, `tools/gpx_to_osm_route.py`, `tools/route_to_gcr1.py`, `docs/GUIDAGE_OSM.md` | Implémenté et testé sur PC ; pas encore chargé par `ui/app.c` |
+| GCR1 | `core/osm_guidance.*`, `tools/gpx_to_osm_route.py`, `tools/route_to_gcr1.py`, `docs/GUIDAGE_OSM.md` | Implémenté ; lecture C vérifiée sur un fichier produit par le script depuis le 25 novembre 2026 ; chargement dans le moteur du simulateur, jamais appelé ; pas relié à `ui/app.c` |
 | GVM1 | `core/map_data.*`, `tools/osm_to_gvm.py` | Ancien, conservé provisoirement |
 | `gps.csv` | `tools/convertir_cols.py`, `convertir_cols_pbf.py` | Base locale de cols |
 

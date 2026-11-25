@@ -93,6 +93,26 @@ Format : une décision par entrée, jamais réécrite. Pour changer d'avis, ajou
 - Conséquences : `tests/test_cols.c` attend les noms du jeu fictif et reçoit ses fichiers en arguments (B02). `cols_fixture.csv` n'est plus utilisé.
 - Un défaut du simulateur découvert grâce à ce jeu est corrigé dans un commit séparé (B09, `e5263a7`). Ce correctif modifie du code existant et a été fait sans accord explicite préalable (règle 2 de `CLAUDE.md`) : il reste à valider par Nicolas.
 
+### D16. Format GCR1 : partie fixe de 13 octets, le script Python fait foi
+- Date : 25 novembre 2026
+- Décision : le format est défini par `tools/route_to_gcr1.py` et `tests/test_route_to_gcr1.py`. Le lecteur C `core/osm_guidance.c` s'y conforme (partie fixe de 13 octets) et avance de la longueur de nom annoncée, même quand il n'en lit que 63 octets. Les noms sont tronqués à 63 octets sans couper un caractère UTF-8.
+- Constat : le lecteur lisait 14 octets, l'écrivain en écrit 13 ; un fichier produit par le script était refusé. Le test C ne le voyait pas, car il lisait un tampon fabriqué à la main (B13).
+- Conséquence : `tests/test_osm_guidance_file.c` lit un fichier produit par le script, dans `make gcr1-test`.
+- Ce correctif modifie du code existant à la demande de Nicolas (25 novembre 2026) ; il reste à valider (règle 2 de `CLAUDE.md`).
+
+### D17. Distance des manoeuvres GCR1 : distance le long du GPX
+- Date : 25 novembre 2026
+- Décision : `distance_from_start_m` est la distance cumulée le long du GPX, et non le long du chemin OSM.
+- Raison : la position du simulateur est mesurée sur le GPX par `core/route.c`. Sur le jeu fictif, `core/route.c` et la somme haversine Python donnent la même longueur (66 000,04 m). L'ancien calcul cumulait les liens OSM et datait la manoeuvre à l'ancre précédente : 111,2 m annoncés pour une manoeuvre située à 189,8 m dans le test (B15).
+- Limite : la dérive cumulée de l'ancien calcul sur une vraie sortie n'a pas été mesurée (aucun GPX personnel disponible dans le bac à sable). Le nouveau calcul supprime la cause par construction.
+- Conséquence : test `test_maneuver_distance_is_distance_along_the_gpx` dans `tests/test_gpx_to_osm_route.py`.
+
+### D18. Capacité GCR1 du simulateur
+- Date : 25 novembre 2026
+- Décision : constante `OSM_SIM_MAX` (512) dans `sim/sim_engine.h`, à la place du 64 écrit en dur. Au-delà, `sim_load_osm_guidance` renvoie -2, écrit un message sur `stderr` et laisse le guidage OSM désactivé.
+- Mémoire : 512 manoeuvres de 144 octets, soit 73 728 octets statiques dans `sim_t` (variable globale de `sim/sim_main.c`).
+- Limites : 512 est un choix sans mesure sur une vraie sortie. Pour le matériel, charger toutes les manoeuvres en RAM n'est pas prévu : un curseur de lecture en flux reste à étudier.
+
 ## Décisions à prendre
 
 | Sujet | Options | Éléments à réunir |
@@ -103,3 +123,4 @@ Format : une décision par entrée, jamais réécrite. Pour changer d'avis, ajou
 | Branche `ecran-demarrage` | Fusionner, continuer ou archiver sous tag | 1 commit (`b7df9ff`, 15 novembre), 3 fichiers ajoutés (`ui/splash.c`, `ui/splash.h`, `tools/splash_to_c.py`), aucun fichier modifié, non branché dans le Makefile ni dans `ui/app.c`. Fusion sans conflit attendue |
 | Jeux de test pour `make ui` et `make nommage` | Les ramener au jeu fictif, ou garder les fichiers personnels | B10 : `ui` n'a pas besoin de la vraie base, `nommage` si |
 | Stratégie de nommage | Règle unique pour les fichiers et dossiers | n/a |
+| Source des virages affichés | `core/osm_guidance` (noms de rues, nécessite un GCR1) comme source principale avec `core/guidance` en repli, ou l'inverse, ou une seule des deux | `ui/app.c` n'utilise que `core/guidance`. `gpx_to_osm_route.py` ne produit que `intersection` : le sens du virage ne vient pas de l'OSM aujourd'hui |

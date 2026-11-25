@@ -1,13 +1,13 @@
 # Tests
 
-Statut : mise à jour le 23 novembre 2026. Les résultats sont consignés avec la date, le commit, la machine et la commande.
+Statut : mise à jour le 25 novembre 2026. Les résultats sont consignés avec la date, le commit, la machine et la commande.
 
 ## Commandes
 
 | Commande | Ce qu'elle lance | Données personnelles |
 |---|---|---|
 | `make test` | Alertes, guidage, format des cols, simulateur, montées, trace et FIT | aucune |
-| `make gcr1-test` | Lecteur C GCR1, conversion route vers GCR1, GPX vers OSM | aucune |
+| `make gcr1-test` | Lecteur C GCR1 (tampon et fichier produit par le script), conversion route vers GCR1, GPX vers OSM | aucune |
 | `make cols-format-test` | Lecture du format `gps.csv` | aucune |
 | `make gvt-test` | Carte GVT1, rendu et conversion Overpass | aucune |
 | `make map-test` | Ancien format GVM1 | aucune |
@@ -24,7 +24,9 @@ Statut : mise à jour le 23 novembre 2026. Les résultats sont consignés avec l
 
 | Fichier | Module testé | Cible |
 |---|---|---|
-| `tests/test_osm_guidance.c` | `core/osm_guidance` | `make gcr1-test` |
+| `tests/test_osm_guidance.c` | `core/osm_guidance`, tampon fabriqué à la main | `make gcr1-test` |
+| `tests/test_osm_guidance_file.c`, `tests/make_gcr1_fixture.py` | `core/osm_guidance` sur un fichier produit par `route_to_gcr1.py` | `make gcr1-test` |
+| `tests/test_sim.c` (section GCR1) | `sim_load_osm_guidance` : 100 manoeuvres, dépassement de capacité, fichier absent | `make test` |
 | `tests/test_route_to_gcr1.py` | `tools/route_to_gcr1.py` | `make gcr1-test` |
 | `tests/test_gpx_to_osm_route.py` | `tools/gpx_to_osm_route.py` | `make gcr1-test` |
 
@@ -44,7 +46,21 @@ Voir [GUIDAGE_OSM.md](GUIDAGE_OSM.md) pour le format GCR1 et son pipeline.
 | `make gcr1-test` | Réussi : lecteur C OK, route vers GCR1 OK, trois tests GPX/OSM OK |
 | `make test` | Réussi : suite complète du jeu fictif OK |
 
-Ces rejoues portent sur le code des outils et du lecteur C. Ils ne constituent pas une validation sur l'ESP32-S3.
+Ces rejoues portent sur le code des outils et du lecteur C. Ils ne constituent pas une validation sur l'ESP32-S3. Ils ne couvraient pas la lecture d'un fichier produit par le script : le test C lisait un tampon fabriqué à la main, ce qui masquait le défaut B13.
+
+## Rejeu GCR1 dans le bac à sable Linux, 25 novembre 2026
+
+- Machine : Ubuntu 24.04, gcc 13.3.0, Python 3.12.3 ; `garmin-fit-sdk` 21.222.0 et `fitdecode` 0.11.0
+- Base : branche `feat/true-guidance` à `e2f2135`, avec le patch du 25 novembre 2026. Le patch n'était pas commité : aucun commit à consigner. À refaire sur un commit pour passer au niveau Rejoué.
+
+| Commande | Avant correctif | Après correctif |
+|---|---|---|
+| `make test` sur `e2f2135` seul | code retour 0 (le défaut n'était pas vu) | sans objet |
+| `make gcr1-test` avec `tests/test_osm_guidance_file.c` seul | échec : `osm_guidance_load` refuse le fichier | réussi |
+| `python3 tests/test_gpx_to_osm_route.py` avec le test de distance seul | échec : 111,2 m annoncés, 189,8 m attendus | réussi (4 tests) |
+| `make test` complet | sans objet | code retour 0 |
+
+Mesure : `core/route.c` et la somme haversine Python donnent 66 000,04 m sur `synthetique.gpx` (13 938 points).
 
 ## Inventaire principal
 

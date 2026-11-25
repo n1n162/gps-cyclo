@@ -23,7 +23,7 @@ Carte Waveshare ESP32-S3-Touch-LCD-3.5 (écran tactile 3,5 pouces 320 x 480, 8 M
 
 ## Lancer les tests
 
-Prérequis : gcc, make, python3, et `pip install garmin-fit-sdk fitdecode` pour la vérification des fichiers FIT (sans eux, `make test` s'arrête à `verify_fit.py` avec une erreur Python).
+Prérequis : gcc, make, python3, et `pip install -r requirements.txt` (garmin-fit-sdk et fitdecode) pour la vérification des fichiers FIT (sans eux, `make test` s'arrête à `verify_fit.py` avec une erreur Python).
 
 `make test` n'exige aucun fichier personnel : il génère un jeu fictif dans `tests/data/synthetique/`. Les cibles `make gcr1-test` et `make gvt-test` utilisent aussi uniquement des données synthétiques ou embarquées.
 

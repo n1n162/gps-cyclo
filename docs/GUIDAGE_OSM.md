@@ -2,7 +2,7 @@
 
 ## Statut
 
-Le branchement GPX vers OpenStreetMap et le format de guidage compact GCR1 sont implémentés côté outils et code commun. Les tests ont été rejoués sur le Mac de Nicolas le 23 novembre 2026 avec le commit de cette branche.
+Le branchement GPX vers OpenStreetMap et le format de guidage compact GCR1 sont implémentés côté outils et code commun. Un test de lecture d'un fichier produit par le script a été ajouté le 25 novembre 2026 (voir `docs/TESTS.md`). Les rejeux du 23 novembre sur le Mac de Nicolas ne couvraient pas cette lecture.
 
 Cette fonctionnalité prépare le guidage hors ligne : elle n'est pas encore chargée par `ui/app.c` ni reliée à la position GPS en temps réel sur le matériel.
 
@@ -30,9 +30,11 @@ GPX + JSON OSM
 | `tools/gpx_to_osm_route.py` | Calage du GPX sur un graphe OSM connecté, contrôle des sens uniques et génération des intersections |
 | `tools/route_to_gcr1.py` | Conversion d'une GeoJSON GPS-CYCLO-ROUTE-1 vers GCR1 |
 | `core/osm_guidance.h`, `core/osm_guidance.c` | Chargement et parcours des manoeuvres GCR1 en C |
-| `tests/test_gpx_to_osm_route.py` | Droite, composants déconnectés et sens unique |
+| `tests/test_gpx_to_osm_route.py` | Droite, composants déconnectés, sens unique et distance des manoeuvres |
+| `tests/make_gcr1_fixture.py` | Fabrique un itinéraire fictif GeoJSON pour les tests du format GCR1 |
+| `tests/test_osm_guidance_file.c` | Lecture C d'un fichier produit par `route_to_gcr1.py`, champ par champ |
 | `tests/test_route_to_gcr1.py` | Mise en forme binaire GCR1 |
-| `tests/test_osm_guidance.c` | Lecture C, comptage et sélection temporelle |
+| `tests/test_osm_guidance.c` | Lecture C d'un tampon fabriqué à la main, comptage et sélection |
 
 ## Utilisation
 
@@ -71,7 +73,13 @@ Chaque manoeuvre commence par :
 | 15 | 2 | longueur du nom d'arrivée UTF-8 (`uint16`) |
 | 17 | variable | nom de départ puis nom d'arrivée |
 
-Types actuels : ligne droite, léger gauche, gauche, léger droite, droite, demi-tour, rond-point, intersection et arrivée.
+Types prévus par le format : ligne droite, léger gauche, gauche, léger droite, droite, demi-tour, rond-point, intersection et arrivée. Pour l'instant, `tools/gpx_to_osm_route.py` n'émet que `intersection`.
+
+Source de vérité du format : `tools/route_to_gcr1.py` et `tests/test_route_to_gcr1.py`. Le lecteur C s'y conforme (partie fixe de 13 octets, constante `GCR1_FIXED_SIZE`). Il lit au plus 63 octets de chaque nom et avance de la longueur annoncée dans le fichier.
+
+## Distance d'une manoeuvre
+
+`distance_from_start_m` est la distance cumulée le long du GPX (somme des segments, formule haversine, rayon 6 371 008,8 m), c'est-à-dire la mesure de `core/route.c` et de la position du simulateur. Sur le jeu fictif, les deux mesures donnent 66 000,04 m. La valeur est prise à l'ancre où le changement de voie est constaté : la précision est celle de l'espacement des ancres. Avant le 25 novembre 2026, le script cumulait les longueurs des liens OSM avec un décalage d'une ancre (D17).
 
 ## Tests
 
@@ -82,15 +90,18 @@ make test
 
 `make gcr1-test` lance :
 
-- le lecteur C GCR1 ;
+- le lecteur C GCR1 sur un tampon fabriqué à la main ;
+- le lecteur C sur un fichier produit par le script (jeu de `tests/make_gcr1_fixture.py`) ;
 - le test de conversion route GeoJSON vers GCR1 ;
-- les trois tests GPX vers route OSM.
+- les quatre tests GPX vers route OSM.
 
-Les deux commandes ont été réussies sur le Mac de Nicolas le 23 novembre 2026.
+Rejeux consignés dans `docs/TESTS.md`.
 
 ## Limites actuelles
 
 - Le map-matching suppose des données OSM géométriques utilisables et des ancres à moins de 20 m par défaut dans les tests.
-- Les noms sont tronqués à 63 octets lors de la conversion UTF-8.
+- Les noms sont tronqués à 63 octets lors de la conversion, sans couper un caractère UTF-8.
+- Le moteur du simulateur charge au plus 512 manoeuvres (`OSM_SIM_MAX`) et signale l'erreur au-delà ; `sim_load_osm_guidance` n'est pas encore appelée par `sim/sim_main.c`.
+- Le script ne calcule ni le sens du virage ni l'arrivée, et crée une manoeuvre à chaque changement d'identifiant de voie OSM.
 - Le format ne contient pas encore les arcs complets de toutes les routes ni une topologie embarquée plus riche.
 - Aucun affichage, chargement microSD ou mise à jour avec la position GPS n'est encore intégré à `ui/app.c`.
