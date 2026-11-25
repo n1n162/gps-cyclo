@@ -17,6 +17,12 @@ TYPE = {
 }
 
 
+def clip_name(value, limit=63):
+    """Encode en UTF-8 et tronque a limit octets sans couper un caractere en deux."""
+    data = str(value).encode('utf-8')[:limit]
+    return data.decode('utf-8', 'ignore').encode('utf-8')
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('route')
@@ -37,8 +43,8 @@ def main():
         distance = max(0, int(round(maneuver.get('distance_from_start_m', 0))))
         lat = float(maneuver.get('lat', 0.0))
         lon = float(maneuver.get('lon', 0.0))
-        from_name = str(maneuver.get('from_name', '')).encode('utf-8')[:63]
-        to_name = str(maneuver.get('to_name', '')).encode('utf-8')[:63]
+        from_name = clip_name(maneuver.get('from_name', ''))
+        to_name = clip_name(maneuver.get('to_name', ''))
 
         out += struct.pack('<BIff', kind, distance, lat, lon)
         out += struct.pack('<HH', len(from_name), len(to_name))
