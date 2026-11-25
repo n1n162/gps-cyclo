@@ -255,16 +255,18 @@ def main():
     for i in range(1, len(coords)):
         distance += hav(coords[i - 1], coords[i])
     chosen_arcs = [choices[i][selected[i]]['arc'] for i in range(len(choices))]
-    progress = 0.0
+    # Distance cumulee le long du GPX (somme des segments, comme core/route.c) a chaque ancre :
+    # c'est la meme mesure que la position du simulateur, donc la cle de jointure du guidage.
+    anchor_dist = [0.0]
+    for i in range(1, len(anchors)):
+        anchor_dist.append(anchor_dist[-1] + hav(anchors[i - 1], anchors[i]))
     for i, arc in enumerate(chosen_arcs):
         if prev is not None and arc['way'] != prev['way']:
             point = choices[i][selected[i]]['point']
             maneuvers.append({'type': 'intersection', 'lat': point[0], 'lon': point[1],
                               'from_way': prev['way'], 'to_way': arc['way'],
                               'from_name': prev['name'], 'to_name': arc['name'],
-                              'distance_from_start_m': round(progress, 1)})
-        if i:
-            progress += links[i - 1][selected[i]][0]
+                              'distance_from_start_m': round(anchor_dist[i], 1)})
         prev = arc
     output = {
         'type': 'FeatureCollection',

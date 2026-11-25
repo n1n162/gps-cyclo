@@ -5,10 +5,13 @@ import math
 import os
 import subprocess
 import tempfile
+import sys
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPT = os.path.join(ROOT, 'tools', 'gpx_to_osm_route.py')
+sys.path.insert(0, os.path.join(ROOT, 'tools'))
+from gpx_to_osm_route import hav as hav_m  # points (lat, lon), meme formule que core/route.c
 
 
 def distance_m(a, b):
@@ -73,6 +76,26 @@ class GpxToOsmRouteTests(unittest.TestCase):
                'tags': {'highway': 'residential', 'oneway': 'yes'},
                'geometry': [{'lat': b[0], 'lon': b[1]}, {'lat': a[0], 'lon': a[1]}]}
         self.run_converter([a, b], [way], expected_success=False)
+
+
+    def test_maneuver_distance_is_distance_along_the_gpx(self):
+        """distance_from_start_m doit etre la distance cumulee sur le GPX (comme core/route.c),
+        au point de la manoeuvre : c'est la cle de jointure avec la position du simulateur."""
+        a, b, c = (45.0, 5.0), (45.001, 5.0), (45.001, 5.001)
+        ways = [
+            {'type': 'way', 'id': 1, 'nodes': [1, 2], 'tags': {'highway': 'residential', 'name': 'Rue A'},
+             'geometry': [{'lat': a[0], 'lon': a[1]}, {'lat': b[0], 'lon': b[1]}]},
+            {'type': 'way', 'id': 2, 'nodes': [2, 3], 'tags': {'highway': 'residential', 'name': 'Rue B'},
+             'geometry': [{'lat': b[0], 'lon': b[1]}, {'lat': c[0], 'lon': c[1]}]},
+        ]
+        result = self.run_converter([a, b, c], ways)
+        self.assertEqual(len(result['maneuvers']), 1)
+        m = result['maneuvers'][0]
+        along = [0.0, hav_m(a, b), hav_m(a, b) + hav_m(b, c)]
+        vertices = [a, b, c]
+        nearest = min(range(3), key=lambda i: hav_m(vertices[i], (m['lat'], m['lon'])))
+        self.assertLess(hav_m(vertices[nearest], (m['lat'], m['lon'])), 5.0)
+        self.assertAlmostEqual(m['distance_from_start_m'], along[nearest], delta=1.0)
 
 
 if __name__ == '__main__':
