@@ -25,13 +25,16 @@ typedef struct {
     int has_maneuver;
 } sim_sample_t;
 
+/* Capacite du tableau de manoeuvres GCR1 chargees en memoire (simulateur PC). A relever si une vraie sortie en contient davantage. */
+#define OSM_SIM_MAX 512
+
 typedef struct {
     sim_row_t *rows; int n;
     float *pos_m, *off_m, *ascent;
     uint8_t *on_route;
     const route_t *route;
     const climb_t *climbs; int n_climbs;
-    osm_maneuver_t osm_items[64];
+    osm_maneuver_t osm_items[OSM_SIM_MAX];
     osm_guidance_t osm_guidance;
     float osm_lookahead_m;
     double t;
@@ -46,6 +49,7 @@ typedef struct {
 #define SIM_BATT_S_PER_PCT 420.0
 
 int  sim_load(sim_t *s, const char *gpx_path, const route_t *route, const climb_t *climbs, int n_climbs);
+/* 0 si charge, -1 si lecture impossible, -2 si le fichier contient plus de OSM_SIM_MAX manoeuvres. Message sur stderr en cas d'echec. */
 int  sim_load_osm_guidance(sim_t *s, const char *gcr1_path);
 void sim_free(sim_t *s);
 void sim_advance(sim_t *s, double real_dt_s);

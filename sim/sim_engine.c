@@ -163,13 +163,32 @@ static int sim_gcr1_read(void *ctx, uint32_t offset, void *dst, uint32_t len)
 int sim_load_osm_guidance(sim_t *s, const char *gcr1_path)
 {
     if (!s || !gcr1_path) return -1;
+    memset(&s->osm_guidance, 0, sizeof s->osm_guidance);
+    s->osm_lookahead_m = 0.0f;
     FILE *f = fopen(gcr1_path, "rb");
-    if (!f) return -1;
+    if (!f) { fprintf(stderr, "GCR1 : ouverture impossible de %s\n", gcr1_path); return -1; }
     sim_gcr1_ctx ctx = { f };
-    int rc = osm_guidance_load(sim_gcr1_read, &ctx, s->osm_items, 64, &s->osm_guidance);
+
+    uint8_t header[8];
+    if (sim_gcr1_read(&ctx, 0, header, sizeof header) == 0 && memcmp(header, "GCR1", 4) == 0) {
+        uint32_t count = (uint32_t)header[4] | ((uint32_t)header[5] << 8) |
+                         ((uint32_t)header[6] << 16) | ((uint32_t)header[7] << 24);
+        if (count > OSM_SIM_MAX) {
+            fprintf(stderr, "GCR1 : %s contient %u manoeuvres, capacite %d (OSM_SIM_MAX) : guidage OSM desactive\n",
+                    gcr1_path, (unsigned)count, OSM_SIM_MAX);
+            fclose(f);
+            return -2;
+        }
+    }
+
+    int rc = osm_guidance_load(sim_gcr1_read, &ctx, s->osm_items, OSM_SIM_MAX, &s->osm_guidance);
     fclose(f);
-    s->osm_lookahead_m = rc == 0 ? 700.0f : 0.0f;
-    return rc;
+    if (rc != 0) {
+        fprintf(stderr, "GCR1 : fichier %s illisible ou invalide : guidage OSM desactive\n", gcr1_path);
+        return rc;
+    }
+    s->osm_lookahead_m = 700.0f;
+    return 0;
 }
 
 void sim_free(sim_t *s)

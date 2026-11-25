@@ -45,6 +45,17 @@ $(BUILD)/gcr1/fixture.gcr1: tests/make_gcr1_fixture.py tools/route_to_gcr1.py | 
 	python3 tests/make_gcr1_fixture.py $(BUILD)/gcr1/route.geojson
 	python3 tools/route_to_gcr1.py $(BUILD)/gcr1/route.geojson $@
 
+# Fichiers GCR1 pour tests/test_sim.c : 100 manoeuvres (> ancienne limite de 64) et 1000 (> OSM_SIM_MAX).
+$(BUILD)/gcr1/sim100.gcr1: tests/make_gcr1_fixture.py tools/route_to_gcr1.py | $(BUILD)
+	mkdir -p $(BUILD)/gcr1
+	python3 tests/make_gcr1_fixture.py $(BUILD)/gcr1/sim100.geojson --count 100
+	python3 tools/route_to_gcr1.py $(BUILD)/gcr1/sim100.geojson $@
+
+$(BUILD)/gcr1/sim_over.gcr1: tests/make_gcr1_fixture.py tools/route_to_gcr1.py | $(BUILD)
+	mkdir -p $(BUILD)/gcr1
+	python3 tests/make_gcr1_fixture.py $(BUILD)/gcr1/sim_over.geojson --count 1000
+	python3 tools/route_to_gcr1.py $(BUILD)/gcr1/sim_over.geojson $@
+
 gcr1-test: $(BUILD)/test_osm_guidance $(BUILD)/test_osm_guidance_file $(BUILD)/gcr1/fixture.gcr1
 	$(BUILD)/test_osm_guidance
 	$(BUILD)/test_osm_guidance_file $(BUILD)/gcr1/fixture.gcr1
@@ -104,10 +115,10 @@ $(SYN)/synthetique.gpx $(SYN)/cols.csv: tests/make_synthetique.py
 $(SYN)/replay.csv $(SYN)/replay2.csv: $(SYN)/synthetique.gpx tests/make_replay.py
 	cd $(SYN) && python3 ../../make_replay.py synthetique.gpx
 
-test: cols-format-test gcr1-test $(BUILD)/test_sim $(BUILD)/test_alerts $(BUILD)/test_guidance $(BUILD)/test_climb $(BUILD)/test_cols $(BUILD)/test_route $(BUILD)/test_fit $(SYN)/replay.csv $(SYN)/replay2.csv $(SYN)/cols.csv
+test: cols-format-test gcr1-test $(BUILD)/test_sim $(BUILD)/test_alerts $(BUILD)/test_guidance $(BUILD)/test_climb $(BUILD)/test_cols $(BUILD)/test_route $(BUILD)/test_fit $(SYN)/replay.csv $(SYN)/replay2.csv $(SYN)/cols.csv $(BUILD)/gcr1/sim100.gcr1 $(BUILD)/gcr1/sim_over.gcr1
 	$(BUILD)/test_alerts
 	$(BUILD)/test_guidance
-	cd $(SYN) && ../../../$(BUILD)/test_sim synthetique.gpx
+	cd $(SYN) && ../../../$(BUILD)/test_sim synthetique.gpx ../../../$(BUILD)/gcr1/sim100.gcr1 ../../../$(BUILD)/gcr1/sim_over.gcr1
 	cd $(SYN) && ../../../$(BUILD)/test_climb synthetique.gpx
 	cd $(SYN) && ../../../$(BUILD)/test_cols synthetique.gpx cols.csv
 	cd $(SYN) && ../../../$(BUILD)/test_route synthetique.gpx
