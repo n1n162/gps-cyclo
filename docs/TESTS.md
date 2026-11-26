@@ -48,10 +48,21 @@ Voir [GUIDAGE_OSM.md](GUIDAGE_OSM.md) pour le format GCR1 et son pipeline.
 
 Ces rejoues portent sur le code des outils et du lecteur C. Ils ne constituent pas une validation sur l'ESP32-S3. Ils ne couvraient pas la lecture d'un fichier produit par le script : le test C lisait un tampon fabriqué à la main, ce qui masquait le défaut B13.
 
+## Rejeu complet sous Codespaces, 25 novembre 2026
+
+- Date : 25 novembre 2026
+- Commit : `22851ff` (hash abrégé), branche `feat/true-guidance`, arbre propre hors le fichier du patch non suivi
+- Machine : GitHub Codespaces, Linux 6.8.0-1070-azure
+- Versions : gcc 13.3.0 (Ubuntu 13.3.0-6ubuntu2~24.04.1), Python 3.14.2
+- Commande : `make test`
+- Code retour : 0, aucun échec
+- Contrôles nouveaux, tous réussis : lecture d'un fichier GCR1 produit par le script, 2 tests Python route vers GCR1, 4 tests Python GPX vers OSM, section « Guidage OSM (GCR1) dans le moteur » de `test_sim`, `verify_fit.py`
+- Écarts connus : rejeu sous Linux et non sur le Mac ; installation des dépendances Python non observée ; CI GitHub Actions non vérifiée
+
 ## Rejeu GCR1 dans le bac à sable Linux, 25 novembre 2026
 
 - Machine : Ubuntu 24.04, gcc 13.3.0, Python 3.12.3 ; `garmin-fit-sdk` 21.222.0 et `fitdecode` 0.11.0
-- Base : branche `feat/true-guidance` à `e2f2135`, avec le patch du 25 novembre 2026. Le patch n'était pas commité : aucun commit à consigner. À refaire sur un commit pour passer au niveau Rejoué.
+- Base : branche `feat/true-guidance` à `e2f2135`, avec le patch du 25 novembre 2026. Le patch n'était pas commité : aucun commit à consigner. Le rejeu sur commit est consigné dans la section précédente.
 
 | Commande | Avant correctif | Après correctif |
 |---|---|---|
