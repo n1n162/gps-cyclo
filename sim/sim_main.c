@@ -1,7 +1,8 @@
 /* Simulateur du GPS velo sur ordinateur : l'appareil a gauche (la souris joue le doigt), un tableau de commandes a droite.
- * Usage : gps_sim parcours.gpx [sortie.gpx] [cols.csv] [--carte carte.gvt] [--zoom 2] [--selftest]
+ * Usage : gps_sim parcours.gpx [sortie.gpx] [cols.csv] [--carte carte.gvt] [--guidage itineraire.gcr1] [--zoom 2] [--selftest]
  *   parcours.gpx : le parcours prevu. sortie.gpx : la sortie rejouee (par defaut le meme fichier). cols.csv : base de cols.
- *   carte.gvt : fond de carte vectoriel sous la trace (docs/carte.md ; tools/osm_to_gvt.py le produit). */
+ *   carte.gvt : fond de carte vectoriel sous la trace (docs/carte.md ; tools/osm_to_gvt.py le produit).
+ *   itineraire.gcr1 : guidage OSM, fleches de virage (docs/GUIDAGE_OSM.md ; tools/route_to_gcr1.py le produit). Sans lui, pas de fleche. */
 #include <SDL.h>
 #include <math.h>
 #include <stdint.h>
@@ -61,6 +62,7 @@ static void push_sample(void)
     u.speed_kmh = s.speed_kmh; u.avg_kmh = s.avg_kmh; u.dist_km = s.dist_km; u.ascent_m = s.ascent_m;
     u.hr = s.hr; u.cad = s.cad; u.power = s.power; u.gps_ok = s.gps_ok; u.battery_pct = s.battery_pct;
     u.paused = s.paused; u.on_route = s.on_route; u.off_m = s.off_m;
+    osm_guidance_next_turn(&sim.osm_guidance, s.pos_m, 700.0f, &u.turn);
     ui_app_update(&app, &u);
 }
 
@@ -341,12 +343,13 @@ int main(int argc, char **argv)
     static uint16_t map_canvas[UI_MAP_W * UI_MAP_H];
     static gvt_t map_gvt;
     static mapview_t map_view;
-    const char *course = NULL, *ride = NULL, *colsfile = NULL, *mapfile = NULL;
+    const char *course = NULL, *ride = NULL, *colsfile = NULL, *mapfile = NULL, *gcr1file = NULL;
     int self = 0;
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--selftest") == 0) self = 1;
         else if (strcmp(argv[i], "--zoom") == 0 && i + 1 < argc) zoom = atoi(argv[++i]);
         else if (strcmp(argv[i], "--carte") == 0 && i + 1 < argc) mapfile = argv[++i];
+        else if (strcmp(argv[i], "--guidage") == 0 && i + 1 < argc) gcr1file = argv[++i];
         else if (strcmp(argv[i], "--shot") == 0 && i + 1 < argc) snprintf(g_shot, sizeof g_shot, "%s", argv[++i]);
         else if (!course) course = argv[i];
         else if (strlen(argv[i]) > 4 && strcmp(argv[i] + strlen(argv[i]) - 4, ".csv") == 0) colsfile = argv[i];
@@ -354,7 +357,7 @@ int main(int argc, char **argv)
     }
     if (zoom < 1) zoom = 1;
     if (zoom > 3) zoom = 3;
-    if (!course) { fprintf(stderr, "Usage : gps_sim parcours.gpx [sortie.gpx] [cols.csv] [--carte carte.gvt] [--zoom 2]\n"); return 2; }
+    if (!course) { fprintf(stderr, "Usage : gps_sim parcours.gpx [sortie.gpx] [cols.csv] [--carte carte.gvt] [--guidage itineraire.gcr1] [--zoom 2]\n"); return 2; }
     if (!ride) ride = course;
 
     fctx cx = { fopen(course, "rb") };
@@ -390,6 +393,12 @@ int main(int argc, char **argv)
     int n = sim_load(&sim, ride, &route, climbs, n_climbs);
     if (n < 0) { fprintf(stderr, "Sortie illisible (il faut des heures dans le GPX) : %s\n", ride); return 1; }
     printf("Sortie rejouée : %d points, %.0f min\n", n, sim_duration(&sim) / 60.0);
+    if (gcr1file) {
+        if (sim_load_osm_guidance(&sim, gcr1file) != 0) return 1;   /* le message d'erreur est deja ecrit */
+        printf("Guidage OSM : %u manoeuvres\n", (unsigned)sim.osm_guidance.count);
+    } else {
+        printf("Guidage OSM : aucun fichier (--guidage), pas de fleche de virage\n");
+    }
 
     if (self) SDL_setenv("SDL_VIDEODRIVER", "dummy", 1);
     lv_init();

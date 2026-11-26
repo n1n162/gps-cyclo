@@ -132,8 +132,8 @@ ui: $(DATA)/replay2.csv
 # Simulateur : une fenetre avec l'appareil et un tableau de commandes. Necessite SDL2 (Mac : brew install sdl2).
 # Exemple : make sim GPX=~/Desktop/sortie.gpx COLS=~/Desktop/gps.csv CARTE=~/Documents/carte.gvt
 sim:
-	@test -n "$(GPX)" || { echo "Usage : make sim GPX=chemin/sortie.gpx [RIDE=chemin/autre_sortie.gpx] [COLS=chemin/gps.csv] [CARTE=chemin/carte.gvt] [OPTS=--zoom 2]"; exit 1; }
-	sh sim/build_sim.sh "$(GPX)" $(if $(RIDE),"$(RIDE)") $(if $(COLS),"$(COLS)") $(if $(CARTE),--carte "$(CARTE)") $(OPTS)
+	@test -n "$(GPX)" || { echo "Usage : make sim GPX=chemin/sortie.gpx [RIDE=chemin/autre_sortie.gpx] [COLS=chemin/gps.csv] [CARTE=chemin/carte.gvt] [GCR1=chemin/itineraire.gcr1] [OPTS=--zoom 2]"; exit 1; }
+	sh sim/build_sim.sh "$(GPX)" $(if $(RIDE),"$(RIDE)") $(if $(COLS),"$(COLS)") $(if $(CARTE),--carte "$(CARTE)") $(if $(GCR1),--guidage "$(GCR1)") $(OPTS)
 
 # Nommage avec une vraie base de cols (tests/data/gps.csv, export OpenStreetMap converti)
 nommage: $(BUILD)/name_real

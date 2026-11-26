@@ -15,7 +15,7 @@ if [ ! -f build/liblvgl.a ]; then
   ar rcs build/liblvgl.a build/obj/*.o
 fi
 gcc -O1 -Wall -Wextra -I. -Ilvgl -I../core -DLV_CONF_INCLUDE_SIMPLE app.c app_preview.c \
-    ../core/alerts.c ../core/cols.c ../core/climb.c ../core/route.c ../core/matcher.c ../core/guidance.c ../core/gvt.c ../core/mapview.c ../core/polyfill.c ../core/linedraw.c fonts/ui_font_*.c build/liblvgl.a -lm -o build/app_preview
+    ../core/alerts.c ../core/cols.c ../core/climb.c ../core/route.c ../core/matcher.c ../core/osm_guidance.c ../core/gvt.c ../core/mapview.c ../core/polyfill.c ../core/linedraw.c fonts/ui_font_*.c build/liblvgl.a -lm -o build/app_preview
 cd ../tests/data
 ../../ui/build/app_preview "$@"
 python3 ../../ui/rgb565_to_png.py

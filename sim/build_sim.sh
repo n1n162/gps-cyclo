@@ -1,5 +1,5 @@
 #!/bin/sh
-# Simulateur du GPS velo sur ordinateur. Usage : sh sim/build_sim.sh parcours.gpx [sortie.gpx] [cols.csv] [--carte carte.gvt] [--zoom 2]
+# Simulateur du GPS velo sur ordinateur. Usage : sh sim/build_sim.sh parcours.gpx [sortie.gpx] [cols.csv] [--carte carte.gvt] [--guidage itineraire.gcr1] [--zoom 2]
 # Prerequis : gcc ou clang, git, et SDL2 (Mac : brew install sdl2 ; Linux : libsdl2-dev).
 set -e
 cd "$(dirname "$0")"
@@ -19,7 +19,7 @@ if [ ! -f build/liblvgl.a ]; then
   ar rcs build/liblvgl.a build/obj/*.o
 fi
 cc -O1 -Wall -Wextra -I. -Ilvgl -I../core -I../ui -DLV_CONF_INCLUDE_SIMPLE $SDLC \
-   sim_main.c sim_engine.c ../ui/app.c ../core/alerts.c ../core/cols.c ../core/climb.c ../core/route.c ../core/matcher.c ../core/guidance.c ../core/gvt.c ../core/mapview.c ../core/polyfill.c ../core/linedraw.c \
+   sim_main.c sim_engine.c ../ui/app.c ../core/alerts.c ../core/cols.c ../core/climb.c ../core/route.c ../core/matcher.c ../core/osm_guidance.c ../core/gvt.c ../core/mapview.c ../core/polyfill.c ../core/linedraw.c \
    ../ui/fonts/ui_font_*.c build/liblvgl.a $SDLL -lm -o build/gps_sim
 # les chemins relatifs donnes par l'utilisateur sont relatifs au dossier ou il a lance la commande
 cd "$OLDPWD"

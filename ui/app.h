@@ -9,7 +9,7 @@
 #include "climb.h"
 #include "route.h"
 #include "alerts.h"
-#include "guidance.h"
+#include "osm_guidance.h"
 #include "mapview.h"
 #include "polyfill.h"
 #include "linedraw.h"
@@ -91,6 +91,7 @@ typedef struct {
     int hr, cad, power;              /* -1 = pas de capteur */
     int gps_ok, battery_pct, paused;
     int on_route; float off_m;       /* resultat du positionnement (off_m < 0 : inconnu) */
+    osm_turn_t turn;                 /* prochain virage (osm_guidance_next_turn) ; found = 0 sans guidage charge */
 } ui_sample_t;
 
 /* Resume affiche au sommet. */
@@ -104,7 +105,7 @@ typedef struct {
 /* --- structures internes --- */
 typedef struct { int16_t x0, x1, y0, y1, h; uint8_t level, dim; } ui_bar_t;
 typedef struct { lv_obj_t *obj; int w, h, n; ui_bar_t bars[UI_PROF_MAX]; } ui_prof_t;
-typedef struct { lv_obj_t *bar, *clock, *gps, *hr, *batt, *turn_box, *turn_lbl, *page_hit[UI_PAGES], *home_hit; guidance_turn_t turn_state; int turn_off_route; } ui_status_t;
+typedef struct { lv_obj_t *bar, *clock, *gps, *hr, *batt, *turn_box, *turn_lbl, *page_hit[UI_PAGES], *home_hit; osm_turn_t turn_state; int turn_off_route; } ui_status_t;
 struct ui_app;
 typedef struct { struct ui_app *app; float v; } ui_ctx_t;
 
@@ -139,7 +140,7 @@ typedef struct ui_app {
     /* page trace */
     lv_obj_t *n_line[3], *n_scale, *n_scale_lbl, *n_reste, *n_l1, *n_name, *n_l3;
     lv_obj_t *n_turn_card, *n_turn_title, *n_turn_value;
-    guidance_turn_t next_turn; int turn_alerted_idx;
+    osm_turn_t next_turn; int turn_alerted_idx;
     lv_obj_t *n_mode_btn, *n_mode_lbl;
     lv_obj_t *n_map, *n_credit;       /* fond de carte (canevas) et mention OpenStreetMap */
     mapview_t *map; mapview_view_t map_view, map_rendered;
