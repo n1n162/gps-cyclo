@@ -70,7 +70,7 @@ Mesures -> core/fit -> fichier FIT
 | `make cols-format-test` | Format des noms de cols |
 | `make gvt-test` | Carte GVT1, rendu et conversion Overpass |
 | `make map-test` | Ancien format GVM1 |
-| `make sim GPX=... COLS=... CARTE=...` | Simulateur interactif |
+| `make sim GPX=... COLS=... CARTE=... GCR1=...` | Simulateur interactif |
 | `make ui` | Aperçu de l'interface |
 
 Détails : [GUIDAGE_OSM.md](GUIDAGE_OSM.md).

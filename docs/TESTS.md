@@ -59,6 +59,14 @@ Ces rejoues portent sur le code des outils et du lecteur C. Ils ne constituent p
 - Contrôles nouveaux, tous réussis : lecture d'un fichier GCR1 produit par le script, 2 tests Python route vers GCR1, 4 tests Python GPX vers OSM, section « Guidage OSM (GCR1) dans le moteur » de `test_sim`, `verify_fit.py`
 - Écarts connus : rejeu sous Linux et non sur le Mac ; installation des dépendances Python non observée ; CI GitHub Actions non vérifiée
 
+## Contrôle des nouveaux tests de guidage par mutation, 25 novembre 2026 (bac à sable Linux)
+
+Principe : casser volontairement le code dans une copie et vérifier qu'un test échoue.
+
+- Python (`gpx_to_osm_route.py`) : 4 mutations (rond-point ignoré, seuil de léger modifié, demi-tour confondu avec un virage, côté inversé), toutes détectées.
+- C (`osm_guidance_next_turn`) : 5 mutations. Une a survécu au premier essai (type « gauche » inversé, aucun test ne l'utilisait) : tests complétés, puis les mutations « gauche », « léger à droite » et « demi-tour à gauche » sont détectées. « Distance négative acceptée » et « type inconnu ignoré » étaient détectées dès le premier essai.
+- Ces contrôles n'ont pas été rejoués sur le Mac ni sous Codespaces.
+
 ## Rejeu GCR1 dans le bac à sable Linux, 25 novembre 2026
 
 - Machine : Ubuntu 24.04, gcc 13.3.0, Python 3.12.3 ; `garmin-fit-sdk` 21.222.0 et `fitdecode` 0.11.0

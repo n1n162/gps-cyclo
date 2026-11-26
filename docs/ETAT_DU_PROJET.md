@@ -19,15 +19,15 @@ Dernière mise à jour : 25 novembre 2026.
 | Noms de montées | `core/cols` | Rejoué | Quatre montées nommées sur cinq dans le jeu fictif |
 | Enregistrement FIT | `core/fit` | Rejoué | Relu par Garmin SDK et `fitdecode` |
 | Alertes | `core/alerts` | Rejoué | Suite passée sur Mac |
-| Guidage de virage | `core/guidance` | Rejoué | Utilisé par `ui/app.c` |
+| Guidage de virage (géométrie de la trace) | `core/guidance` | Rejoué | N'est plus utilisé par l'interface ni par les scripts depuis le 25 novembre 2026 (D19) ; fichier et test conservés, suppression à décider |
 | Carte GVT1 | `core/gvt` | Rejoué | `make gvt-test` sur bac à sable Linux |
 | Rendu carte | `core/mapview`, `polyfill`, `linedraw` | Rejoué | Hors matériel |
 | Conversion OSM vers GVT1 | `tools/osm_to_gvt.py` | Rejoué | Données synthétiques |
-| Map-matching GPX vers OSM | `tools/gpx_to_osm_route.py` | Rejoué | Quatre tests passés (Codespaces Linux, 25 novembre 2026, `22851ff`, voir `docs/TESTS.md`) ; distance des manoeuvres alignée sur la distance GPX (D17) ; ne produit que le type `intersection` |
-| Conversion vers GCR1 | `tools/route_to_gcr1.py` | Rejoué | Deux tests passés (Codespaces Linux, 25 novembre 2026, `22851ff`) ; troncature UTF-8 corrigée |
-| Lecture GCR1 | `core/osm_guidance` | Rejoué | Lecture d'un fichier produit par le script passée (Codespaces Linux, 25 novembre 2026, `22851ff`) ; désaccord d'un octet avec l'écrivain corrigé (B13) |
-| Chargement GCR1 dans le moteur du simulateur | `sim/sim_engine` | Rejoué | `sim_load_osm_guidance` testée : 100 manoeuvres, dépassement de capacité, fichier absent (Codespaces Linux, 25 novembre 2026, `22851ff`) ; jamais appelée par `sim/sim_main.c` (B14) |
-| Guidage GCR1 dans l'interface | `ui/app.c` | Non développé | `ui/app.c` utilise `core/guidance` (géométrie de la trace) ; ni `sim/sim_main.c` ni `ui/app.c` ne lisent la manoeuvre OSM |
+| Map-matching GPX vers OSM | `tools/gpx_to_osm_route.py` | Test présent (non rejoué) | Sens du virage, rond-point (étiquette `junction`) et position affinée ajoutés le 25 novembre 2026 (D19) ; 8 tests, rejoués dans le bac à sable Linux seulement |
+| Conversion vers GCR1 | `tools/route_to_gcr1.py` | Test présent (non rejoué) | Deux types de demi-tour ajoutés (9 et 10), troncature UTF-8 ; rejoué dans le bac à sable Linux seulement |
+| Lecture GCR1 | `core/osm_guidance` | Test présent (non rejoué) | `osm_guidance_next_turn` ajoutée (fournit à l'interface flèche, angle, distance, rond-point) ; rejoué dans le bac à sable Linux seulement |
+| Chargement GCR1 dans le moteur du simulateur | `sim/sim_engine`, `sim/sim_main.c` | Test présent (non rejoué) | Chargement testé ; appelé par `sim_main.c` avec `--guidage` (`make sim GCR1=...`) ; non exécuté, SDL2 absent du bac à sable |
+| Guidage GCR1 dans l'interface | `ui/app.c` | Codé | Le virage vient de `ui_sample_t.turn` (guidage OSM) ; compilé sans avertissement avec LVGL 9.2.2 dans le bac à sable, jamais exécuté ; sans GCR1, aucune flèche |
 | Décodage BLE | `core/ble_decode` | Codé | Test présent, aucune cible Make |
 | Interface LVGL | `ui/` | Codé | Aperçus PC ; matériel non validé |
 | Simulateur interactif | `sim/` | Moteur rejoué | Fenêtre SDL2 non relancée sur toutes les machines |
@@ -53,9 +53,9 @@ Rejeu du 25 novembre 2026 (GitHub Codespaces) :
 
 ## Problèmes connus
 
-- Le guidage GCR1 n'est chargé ni par `sim/sim_main.c` ni par l'application, et n'est pas relié à la position GPS.
-- `tools/gpx_to_osm_route.py` ne produit que le type `intersection` (sans sens du virage ni arrivée), à chaque changement d'identifiant de voie OSM : une rue coupée en deux voies OSM donnerait une manoeuvre sans changement de nom (déduit de la lecture du code, non mesuré).
-- Distance d'une manoeuvre GCR1 : précise à l'espacement des ancres près (80 m par défaut), car elle est datée à l'ancre où le changement de voie est constaté (lecture du code).
+- Sans fichier GCR1 (`--guidage`), l'interface n'affiche aucune flèche de virage : il n'y a plus de repli sur la géométrie de la trace. Les aperçus d'interface (`make ui`) n'ont pas de GCR1 et montrent « Pas de virage proche ». Le guidage n'est pas relié à la position GPS de l'appareil (phase 2).
+- Un virage n'est annoncé que s'il se produit à un changement de voie OSM : une courbe sur la même voie ne donne plus de flèche, contrairement à l'ancien guidage géométrique. La qualité de la classification (seuils de 35, 50 et 120 degrés) n'est pas mesurée sur une vraie sortie. Le nom de la rue à prendre est dans le GCR1 mais non affiché ; l'arrivée n'est pas annoncée.
+- Distance d'une manoeuvre GCR1 : le point de virage est cherché sur la trace GPX tous les 5 m entre deux ancres (précision de l'ordre de 5 m, non mesurée sur une vraie sortie).
 - Capacité du simulateur : 512 manoeuvres (`OSM_SIM_MAX`, 72 Ko), valeur choisie sans mesure sur une vraie sortie.
 - `make ui` et `make nommage` exigent des fichiers personnels.
 - `gvt-test`, `map-test` et `gcr1-test` restent distincts de certaines cibles historiques.

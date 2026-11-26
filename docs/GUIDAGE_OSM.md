@@ -73,13 +73,17 @@ Chaque manoeuvre commence par :
 | 15 | 2 | longueur du nom d'arrivée UTF-8 (`uint16`) |
 | 17 | variable | nom de départ puis nom d'arrivée |
 
-Types prévus par le format : ligne droite, léger gauche, gauche, léger droite, droite, demi-tour, rond-point, intersection et arrivée. Pour l'instant, `tools/gpx_to_osm_route.py` n'émet que `intersection`.
+Types du format : ligne droite, léger gauche, gauche, léger droite, droite, demi-tour (sans côté, ancien), rond-point, intersection, arrivée, demi-tour à gauche (9) et demi-tour à droite (10). `tools/gpx_to_osm_route.py` émet : léger (35 à 50 degrés), gauche ou droite (50 à 120), demi-tour avec côté (plus de 120), rond-point, et ligne droite quand seul le nom de la rue change. Il n'émet ni `intersection` ni `arrival`.
+
+Le sens et l'angle viennent de la trace GPX (changement de cap sur 15 m de part et d'autre, comme l'ancien `core/guidance`), cherchés tous les 5 m entre deux ancres voisines là où la voie OSM change. Un rond-point (étiquette OSM `junction=roundabout` ou `circular`) donne une seule manoeuvre, à l'entrée, avec le nom de la rue de sortie. Un changement de voie sans virage ni changement de nom (voie coupée en deux dans OSM) ne donne rien.
+
+L'interface reçoit le prochain virage par `osm_guidance_next_turn` : direction, valeur d'angle représentative (40, 90 ou 150 degrés, qui reproduit les seuils de dessin 50 et 120), rond-point, distance restante, nom de la rue à prendre. `ligne droite`, `intersection` et `arrivée` ne donnent pas de flèche.
 
 Source de vérité du format : `tools/route_to_gcr1.py` et `tests/test_route_to_gcr1.py`. Le lecteur C s'y conforme (partie fixe de 13 octets, constante `GCR1_FIXED_SIZE`). Il lit au plus 63 octets de chaque nom et avance de la longueur annoncée dans le fichier.
 
 ## Distance d'une manoeuvre
 
-`distance_from_start_m` est la distance cumulée le long du GPX (somme des segments, formule haversine, rayon 6 371 008,8 m), c'est-à-dire la mesure de `core/route.c` et de la position du simulateur. Sur le jeu fictif, les deux mesures donnent 66 000,04 m. La valeur est prise à l'ancre où le changement de voie est constaté : la précision est celle de l'espacement des ancres. Avant le 25 novembre 2026, le script cumulait les longueurs des liens OSM avec un décalage d'une ancre (D17).
+`distance_from_start_m` est la distance cumulée le long du GPX (somme des segments, formule haversine, rayon 6 371 008,8 m), c'est-à-dire la mesure de `core/route.c` et de la position du simulateur. Sur le jeu fictif, les deux mesures donnent 66 000,04 m. Depuis le 25 novembre 2026, la valeur est la position du virage sur la trace, cherchée tous les 5 m entre deux ancres, et non la position de l'ancre. Avant, le script cumulait les longueurs des liens OSM avec un décalage d'une ancre (D17).
 
 ## Tests
 
@@ -101,7 +105,7 @@ Rejeux consignés dans `docs/TESTS.md`.
 
 - Le map-matching suppose des données OSM géométriques utilisables et des ancres à moins de 20 m par défaut dans les tests.
 - Les noms sont tronqués à 63 octets lors de la conversion, sans couper un caractère UTF-8.
-- Le moteur du simulateur charge au plus 512 manoeuvres (`OSM_SIM_MAX`) et signale l'erreur au-delà ; `sim_load_osm_guidance` n'est pas encore appelée par `sim/sim_main.c`.
-- Le script ne calcule ni le sens du virage ni l'arrivée, et crée une manoeuvre à chaque changement d'identifiant de voie OSM.
+- Le moteur du simulateur charge au plus 512 manoeuvres (`OSM_SIM_MAX`) et signale l'erreur au-delà. Il est chargé par `sim/sim_main.c` avec `--guidage`.
+- Sans GCR1 chargé, aucune flèche (pas de repli sur la géométrie). Une courbe sur la même voie OSM ne donne pas de flèche. Nom de rue et arrivée non affichés.
 - Le format ne contient pas encore les arcs complets de toutes les routes ni une topologie embarquée plus riche.
 - Aucun affichage, chargement microSD ou mise à jour avec la position GPS n'est encore intégré à `ui/app.c`.

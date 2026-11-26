@@ -24,7 +24,7 @@ Critère de fin : un clone neuf compile et passe `make test-all` sans fichier pe
 - Décider du sort de GVM1 et du décodeur BLE, tous deux appelés seulement par leurs tests.
 - Intégrer l'écran de démarrage au simulateur et à l'interface.
 - Intégration continue minimale : workflow GitHub Actions présent (`.github/workflows/build.yml`, lance `make test`) depuis la branche `feat/true-guidance`. Reste à vérifier le résultat des exécutions et à épingler l'image et la version de Python.
-- Guidage OSM : rejouer les correctifs du 25 novembre 2026 sur le Mac ; appeler `sim_load_osm_guidance` depuis `sim/sim_main.c` ; décider de la source des virages (voir `docs/DECISIONS.md`) ; ajouter à `gpx_to_osm_route.py` le sens du virage, les ronds-points et l'arrivée ; mesurer capacité et décalage de distance sur une vraie sortie ; afficher la manoeuvre dans l'interface, avec la logique dans `core/`.
+- Guidage OSM : rejouer les correctifs sur le Mac, avec `make sim GCR1=...` sur une vraie sortie ; mesurer capacité, décalage de distance et qualité des flèches sur cette sortie ; afficher le nom de la rue (vérifier les glyphes de la police) et annoncer l'arrivée ; décider de la suppression de `core/guidance` ; chargement en flux pour le matériel (phase 2).
 - Découper `ui/app.c` (environ 2100 lignes), une responsabilité à la fois, avec les tests rejoués au vert à chaque étape.
 
 Critère de fin : tests au vert, aucun problème connu de priorité haute dans ETAT_DU_PROJET.md.
