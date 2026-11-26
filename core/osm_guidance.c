@@ -94,3 +94,36 @@ int osm_guidance_next(const osm_guidance_t *g, float route_distance_m,
     }
     return 0;
 }
+
+int osm_guidance_next_turn(const osm_guidance_t *g, float pos_m, float lookahead_m, osm_turn_t *out)
+{
+    if (out) memset(out, 0, sizeof(*out));
+    if (!g || !g->items || !out || lookahead_m <= 0.0f) return 0;
+    for (uint32_t i = 0; i < g->count; i++) {
+        const osm_maneuver_t *m = &g->items[i];
+        int direction, angle, roundabout = 0;
+        switch (m->type) {
+        case OSM_MANEUVER_SLIGHT_LEFT:  direction = -1; angle = 40;  break;
+        case OSM_MANEUVER_LEFT:         direction = -1; angle = 90;  break;
+        case OSM_MANEUVER_SLIGHT_RIGHT: direction = 1;  angle = 40;  break;
+        case OSM_MANEUVER_RIGHT:        direction = 1;  angle = 90;  break;
+        case OSM_MANEUVER_U_TURN_LEFT:  direction = -1; angle = 150; break;
+        case OSM_MANEUVER_U_TURN:       /* ancien type sans cote */
+        case OSM_MANEUVER_U_TURN_RIGHT: direction = 1;  angle = 150; break;
+        case OSM_MANEUVER_ROUNDABOUT:   direction = 1;  angle = 0; roundabout = 1; break;
+        default: continue;
+        }
+        float dist = (float)m->distance_from_start_m - pos_m;
+        if (dist < 0.0f) continue;
+        if (dist > lookahead_m) break;
+        out->found = 1;
+        out->maneuver = roundabout;
+        out->direction = direction;
+        out->angle_deg = angle;
+        out->idx = (int)i;
+        out->dist_m = dist;
+        memcpy(out->to_name, m->to_name, OSM_GUIDANCE_MAX_NAME);  /* nom deja termine par le chargeur */
+        return 1;
+    }
+    return 0;
+}

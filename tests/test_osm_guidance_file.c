@@ -58,6 +58,15 @@ int main(int argc, char **argv)
     CHECK(osm_guidance_next(&g, 4400.0f, 700.0f, &next) == 1);  /* arrivee a 600 m */
     CHECK(next.type == OSM_MANEUVER_ARRIVAL);
 
+    osm_turn_t turn;
+    CHECK(osm_guidance_next_turn(&g, 1000.0f, 700.0f, &turn) == 1);
+    CHECK(turn.idx == 0 && turn.direction == 1 && turn.angle_deg == 90 && !turn.maneuver);
+    CHECK(fabsf(turn.dist_m - 234.0f) < 0.01f);
+    CHECK(strcmp(turn.to_name, "Allée des Tilleuls") == 0);
+    CHECK(osm_guidance_next_turn(&g, 2000.0f, 700.0f, &turn) == 1);   /* virage a gauche */
+    CHECK(turn.idx == 1 && turn.direction == -1 && turn.angle_deg == 90 && turn.to_name[0] == '\0');
+    CHECK(osm_guidance_next_turn(&g, 4400.0f, 700.0f, &turn) == 0);   /* l'arrivee ne donne pas de fleche */
+
     fclose(f);
     printf("test_osm_guidance_file : OK\n");
     return 0;
