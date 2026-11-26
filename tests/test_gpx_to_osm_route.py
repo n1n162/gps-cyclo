@@ -98,5 +98,63 @@ class GpxToOsmRouteTests(unittest.TestCase):
         self.assertAlmostEqual(m['distance_from_start_m'], along[nearest], delta=1.0)
 
 
+    @staticmethod
+    def way(way_id, name, coords, **tags):
+        tags.update({'highway': 'residential', 'name': name})
+        return {'type': 'way', 'id': way_id, 'tags': tags,
+                'geometry': [{'lat': p[0], 'lon': p[1]} for p in coords]}
+
+    @staticmethod
+    def offset(origin, east_m, north_m):
+        lat = origin[0] + north_m / 111194.9
+        return (lat, origin[1] + east_m / (111194.9 * math.cos(math.radians(lat))))
+
+    def turn_case(self, third_point, name_b='Rue B'):
+        a, b = (45.0, 5.0), (45.001, 5.0)
+        ways = [self.way(1, 'Rue A', [a, b]), self.way(2, name_b, [b, third_point])]
+        return self.run_converter([a, b, third_point], ways)['maneuvers']
+
+    def test_right_and_left_turns_get_a_type_and_a_precise_position(self):
+        b = (45.001, 5.0)
+        right = self.turn_case(self.offset(b, 100, 0))
+        self.assertEqual([m['type'] for m in right], ['right'])
+        self.assertAlmostEqual(right[0]['turn_deg'], 90, delta=3)
+        self.assertAlmostEqual(right[0]['distance_from_start_m'], hav_m((45.0, 5.0), b), delta=5.0)
+        self.assertLess(hav_m((right[0]['lat'], right[0]['lon']), b), 5.0)
+        self.assertEqual((right[0]['from_name'], right[0]['to_name']), ('Rue A', 'Rue B'))
+        left = self.turn_case(self.offset(b, -100, 0))
+        self.assertEqual([m['type'] for m in left], ['left'])
+
+    def test_slight_turn_and_u_turn_categories(self):
+        b = (45.001, 5.0)
+        slight = self.turn_case(self.offset(b, 100 * math.sin(math.radians(40)), 100 * math.cos(math.radians(40))))
+        self.assertEqual([m['type'] for m in slight], ['slight_right'])
+        sharp = self.turn_case(self.offset(b, 100 * math.sin(math.radians(150)), 100 * math.cos(math.radians(150))))
+        self.assertEqual([m['type'] for m in sharp], ['u_turn_right'])
+
+    def test_going_straight_only_keeps_a_change_of_street_name(self):
+        b = (45.001, 5.0)
+        named = self.turn_case(self.offset(b, 0, 100))
+        self.assertEqual([m['type'] for m in named], ['straight'])
+        self.assertEqual(self.turn_case(self.offset(b, 0, 100), name_b='Rue A'), [])
+
+    def test_roundabout_gives_one_maneuver_at_the_entry(self):
+        center = (45.001, 5.0)
+        ring = [self.offset(center, 25 * math.sin(math.radians(t)), 25 * math.cos(math.radians(t)))
+                for t in range(180, 89, -22)]            # du sud vers l'est, par pas de 22 degres
+        south = self.offset(center, 0, -25)
+        east = self.offset(center, 25, 0)
+        circle = [south] + ring[1:-1] + [east]
+        full_ring = circle + [self.offset(center, 0, 25), self.offset(center, -25, 0), south]
+        start, end = self.offset(south, 0, -100), self.offset(east, 100, 0)
+        ways = [self.way(1, 'Rue A', [start, south]),
+                self.way(2, 'Rond-point', full_ring, junction='roundabout'),
+                self.way(3, 'Rue B', [east, end])]
+        maneuvers = self.run_converter([start, south] + circle[1:-1] + [east, end], ways)['maneuvers']
+        self.assertEqual([m['type'] for m in maneuvers], ['roundabout'])
+        self.assertEqual((maneuvers[0]['from_name'], maneuvers[0]['to_name']), ('Rue A', 'Rue B'))
+        self.assertAlmostEqual(maneuvers[0]['distance_from_start_m'], 100.0, delta=20.0)
+
+
 if __name__ == '__main__':
     unittest.main()

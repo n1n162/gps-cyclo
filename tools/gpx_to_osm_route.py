@@ -6,12 +6,15 @@ recommended; geometry-only files are also accepted, using coordinates as node
 identifiers). This is an offline preprocessing tool, not an on-device router.
 """
 import argparse
+import bisect
 import heapq
 import json
 import math
 import xml.etree.ElementTree as ET
 
 EARTH_R = 6371008.8
+TURN_MIN_DEG = 35.0   # meme seuil que core/guidance
+SPAN_M = 15.0         # meme fenetre de calcul du changement de cap que core/guidance
 SKIP_HIGHWAYS = {'motorway', 'motorway_link', 'trunk', 'trunk_link', 'construction', 'proposed'}
 
 
@@ -76,6 +79,66 @@ def node_key(node, point):
     return ('xy', round(point[0], 7), round(point[1], 7))
 
 
+class GpxLine:
+    """Trace GPX avec distance cumulee (somme des segments, comme core/route.c)."""
+
+    def __init__(self, points):
+        self.points = points
+        self.dist = [0.0]
+        for a, b in zip(points, points[1:]):
+            self.dist.append(self.dist[-1] + hav(a, b))
+        self.total = self.dist[-1]
+
+    def point_at(self, d):
+        d = min(max(d, 0.0), self.total)
+        i = min(bisect.bisect_right(self.dist, d) - 1, len(self.points) - 2)
+        seg = self.dist[i + 1] - self.dist[i]
+        t = (d - self.dist[i]) / seg if seg > 0 else 0.0
+        a, b = self.points[i], self.points[i + 1]
+        return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
+
+    def heading_change(self, d, span=SPAN_M):
+        """Changement de cap en degres a la distance d (positif = virage a droite), comme core/guidance."""
+        if d - span < 0 or d + span > self.total:
+            return 0.0
+        p0, p1, p2 = self.point_at(d - span), self.point_at(d), self.point_at(d + span)
+        in_x, in_y = local_xy(p1, p0)
+        out_x, out_y = local_xy(p2, p1)
+        if in_x * in_x + in_y * in_y < 1.0 or out_x * out_x + out_y * out_y < 1.0:
+            return 0.0
+        delta = math.atan2(out_x, out_y) - math.atan2(in_x, in_y)
+        while delta > math.pi:
+            delta -= 2 * math.pi
+        while delta < -math.pi:
+            delta += 2 * math.pi
+        return math.degrees(delta)
+
+    def sharpest(self, lo, hi, step=5.0):
+        """Distance et changement de cap du virage le plus net entre lo et hi."""
+        lo, hi = max(lo, 0.0), min(hi, self.total)
+        best_d, best_a = (lo + hi) / 2.0, 0.0
+        d = lo
+        while d <= hi:
+            a = self.heading_change(d)
+            if abs(a) > abs(best_a):
+                best_d, best_a = d, a
+            d += step
+        return best_d, best_a
+
+
+def turn_type(angle):
+    """Categorie de manoeuvre selon le changement de cap (seuils de l'interface : 50 et 120 degres)."""
+    a = abs(angle)
+    side = 'right' if angle >= 0 else 'left'
+    if a < TURN_MIN_DEG:
+        return 'straight'
+    if a < 50.0:
+        return 'slight_' + side
+    if a < 120.0:
+        return side
+    return 'u_turn_' + side
+
+
 def load_graph(paths):
     graph, arcs = {}, []
     seen = set()
@@ -100,6 +163,7 @@ def load_graph(paths):
             if not isinstance(node_ids, list) or len(node_ids) != len(coords):
                 node_ids = [None] * len(coords)
             name = tags.get('name', '')
+            roundabout = tags.get('junction') in ('roundabout', 'circular')
             oneway = tags.get('oneway') in ('yes', '1', 'true', '-1')
             reverse_only = tags.get('oneway') == '-1'
             for i, (a, b) in enumerate(zip(coords, coords[1:])):
@@ -108,11 +172,13 @@ def load_graph(paths):
                 if length <= 0.01:
                     continue
                 if not reverse_only:
-                    arc = {'u': u, 'v': v, 'a': a, 'b': b, 'len': length, 'way': el['id'], 'name': name}
+                    arc = {'u': u, 'v': v, 'a': a, 'b': b, 'len': length, 'way': el['id'], 'name': name,
+                           'roundabout': roundabout}
                     arcs.append(arc)
                     graph.setdefault(u, []).append(arc)
                 if not oneway or reverse_only:
-                    arc = {'u': v, 'v': u, 'a': b, 'b': a, 'len': length, 'way': el['id'], 'name': name}
+                    arc = {'u': v, 'v': u, 'a': b, 'b': a, 'len': length, 'way': el['id'], 'name': name,
+                           'roundabout': roundabout}
                     arcs.append(arc)
                     graph.setdefault(v, []).append(arc)
     if not arcs:
@@ -260,13 +326,31 @@ def main():
     anchor_dist = [0.0]
     for i in range(1, len(anchors)):
         anchor_dist.append(anchor_dist[-1] + hav(anchors[i - 1], anchors[i]))
+    line = GpxLine(original)
+
+    def maneuver(kind, dist_m, angle, from_arc, to_arc):
+        point = line.point_at(dist_m)
+        return {'type': kind, 'lat': point[0], 'lon': point[1],
+                'from_way': from_arc['way'], 'to_way': to_arc['way'],
+                'from_name': from_arc['name'], 'to_name': to_arc['name'],
+                'turn_deg': round(angle), 'distance_from_start_m': round(dist_m, 1)}
+
+    # Un virage est cherche sur la trace GPX entre deux ancres voisines, la ou le cap change le plus ;
+    # un rond-point (etiquette OSM junction) donne une seule manoeuvre, a l'entree, avec la rue de sortie.
+    roundabout_entry = None
     for i, arc in enumerate(chosen_arcs):
         if prev is not None and arc['way'] != prev['way']:
-            point = choices[i][selected[i]]['point']
-            maneuvers.append({'type': 'intersection', 'lat': point[0], 'lon': point[1],
-                              'from_way': prev['way'], 'to_way': arc['way'],
-                              'from_name': prev['name'], 'to_name': arc['name'],
-                              'distance_from_start_m': round(anchor_dist[i], 1)})
+            dist_m, angle = line.sharpest(anchor_dist[i - 1] - SPAN_M, anchor_dist[i] + SPAN_M)
+            if arc['roundabout'] and not prev['roundabout']:
+                roundabout_entry = (dist_m, prev)
+            elif prev['roundabout'] and not arc['roundabout']:
+                if roundabout_entry is not None:
+                    maneuvers.append(maneuver('roundabout', roundabout_entry[0], 0.0, roundabout_entry[1], arc))
+                    roundabout_entry = None
+            elif not arc['roundabout']:
+                kind = turn_type(angle)
+                if kind != 'straight' or arc['name'] != prev['name']:
+                    maneuvers.append(maneuver(kind, dist_m, angle, prev, arc))
         prev = arc
     output = {
         'type': 'FeatureCollection',
@@ -279,7 +363,7 @@ def main():
     }
     with open(args.out, 'w', encoding='utf-8') as f:
         json.dump(output, f, ensure_ascii=False, indent=2)
-    print('Wrote connected OSM-matched route: %s (%d anchors, %d intersections)' %
+    print('Wrote connected OSM-matched route: %s (%d anchors, %d manoeuvres)' %
           (args.out, len(anchors), len(maneuvers)))
 
 

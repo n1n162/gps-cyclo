@@ -14,6 +14,8 @@ TYPE = {
     'roundabout': 6,
     'intersection': 7,
     'arrival': 8,
+    'u_turn_left': 9,
+    'u_turn_right': 10,
 }
 
 
