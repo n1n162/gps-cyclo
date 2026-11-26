@@ -47,7 +47,7 @@ Rejeu du 25 novembre 2026 (bac à sable Linux) :
 Rejeu du 25 novembre 2026 (GitHub Codespaces) :
 
 - Machine : Linux 6.8.0-1070-azure, gcc 13.3.0 (Ubuntu 13.3.0-6ubuntu2~24.04.1), Python 3.14.2
-- Commit : `22851ff` (hash abrégé), branche `feat/true-guidance` en avance de 7 commits sur `origin`, arbre propre hors le fichier du patch non suivi
+- Commit : `22851ffd165ce1d1e18be9e0757ff8cefc5b9506`, branche `feat/true-guidance` en avance de 7 commits sur `origin`, arbre propre hors le fichier du patch non suivi
 - Commande : `make test`, code retour 0, aucun échec, y compris `verify_fit.py`
 - Limites : ce rejeu a eu lieu sous Linux, pas sur le Mac de Nicolas ; la CI GitHub Actions n'a pas été vérifiée ; le niveau « Rejoué » du tableau s'appuie sur ce rejeu.
 

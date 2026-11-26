@@ -51,7 +51,7 @@ Ces rejoues portent sur le code des outils et du lecteur C. Ils ne constituent p
 ## Rejeu complet sous Codespaces, 25 novembre 2026
 
 - Date : 25 novembre 2026
-- Commit : `22851ff` (hash abrégé), branche `feat/true-guidance`, arbre propre hors le fichier du patch non suivi
+- Commit : `22851ffd165ce1d1e18be9e0757ff8cefc5b9506`, branche `feat/true-guidance`, arbre propre hors le fichier du patch non suivi
 - Machine : GitHub Codespaces, Linux 6.8.0-1070-azure
 - Versions : gcc 13.3.0 (Ubuntu 13.3.0-6ubuntu2~24.04.1), Python 3.14.2
 - Commande : `make test`
