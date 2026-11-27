@@ -4,7 +4,7 @@
 
 Le branchement GPX vers OpenStreetMap et le format de guidage compact GCR1 sont implémentés côté outils et code commun. Un test de lecture d'un fichier produit par le script a été ajouté le 25 novembre 2026 (voir `docs/TESTS.md`). Les rejeux du 23 novembre sur le Mac de Nicolas ne couvraient pas cette lecture.
 
-Cette fonctionnalité prépare le guidage hors ligne : elle n'est pas encore chargée par `ui/app.c` ni reliée à la position GPS en temps réel sur le matériel.
+Depuis le 25 novembre 2026, le virage affiché par l'interface vient du guidage OSM (D19) : le simulateur charge le GCR1 avec `--guidage` et passe le virage à l'interface. Rien n'est encore relié à la position GPS en temps réel sur le matériel.
 
 ## Pipeline
 
@@ -27,7 +27,7 @@ GPX + JSON OSM
 
 | Fichier | Rôle |
 |---|---|
-| `tools/gpx_to_osm_route.py` | Calage du GPX sur un graphe OSM connecté, contrôle des sens uniques et génération des intersections |
+| `tools/gpx_to_osm_route.py` | Calage du GPX sur un graphe OSM connecté, contrôle des sens uniques et génération des manoeuvres (sens du virage, ronds-points) |
 | `tools/route_to_gcr1.py` | Conversion d'une GeoJSON GPS-CYCLO-ROUTE-1 vers GCR1 |
 | `core/osm_guidance.h`, `core/osm_guidance.c` | Chargement et parcours des manoeuvres GCR1 en C |
 | `tests/test_gpx_to_osm_route.py` | Droite, composants déconnectés, sens unique et distance des manoeuvres |
@@ -38,16 +38,28 @@ GPX + JSON OSM
 
 ## Utilisation
 
+Pour télécharger un extrait OpenStreetMap autour d'un parcours (voir `docs/carte.md`, le JSON de `overpass_fetch.py` convient : il contient les étiquettes et la géométrie) :
+
+```sh
+python3 tools/overpass_fetch.py --gpx sortie.gpx --out-dir extrait --no-areas
+```
+
 Pour obtenir une route OSM depuis un GPX :
 
 ```sh
-python3 tools/gpx_to_osm_route.py sortie.gpx osm.json --out route.geojson
+python3 tools/gpx_to_osm_route.py sortie.gpx extrait/*.json --out route.geojson
 ```
 
 Pour produire le fichier compact :
 
 ```sh
 python3 tools/route_to_gcr1.py route.geojson route.gcr1
+```
+
+Pour voir les flèches dans le simulateur :
+
+```sh
+make sim GPX=sortie.gpx GCR1=route.gcr1
 ```
 
 Les scripts exigent uniquement la bibliothèque standard Python.
