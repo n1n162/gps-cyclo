@@ -48,7 +48,18 @@ Voir [GUIDAGE_OSM.md](GUIDAGE_OSM.md) pour le format GCR1 et son pipeline.
 
 Ces rejoues portent sur le code des outils et du lecteur C. Ils ne constituent pas une validation sur l'ESP32-S3. Ils ne couvraient pas la lecture d'un fichier produit par le script : le test C lisait un tampon fabriqué à la main, ce qui masquait le défaut B13.
 
-## Rejeu complet sous Codespaces, 25 novembre 2026
+## Rejeu complet après le guidage OSM des flèches, Codespaces, 25 novembre 2026
+
+- Date : 25 novembre 2026
+- Commit : `9d48e58103177bee202cc4ea6cc85c4ef7e8511b`, branche `feat/true-guidance`, arbre propre
+- Machine : GitHub Codespaces, Linux 6.8.0-1070-azure
+- Versions : gcc 13.3.0 (Ubuntu 13.3.0-6ubuntu2~24.04.1), Python 3.14.2
+- Commande : `make clean` puis `make test`
+- Code retour : 0, aucun échec, aucun avertissement de compilation
+- Contrôles réussis : 8 tests Python GPX vers OSM (types de virage, catégories, rond-point, distance), 2 tests Python route vers GCR1, `test_osm_guidance` (tampon de 8 manoeuvres), `test_osm_guidance_file`, section GCR1 de `test_sim`, `verify_fit.py`
+- Non couvert : interface (`ui/app.c`), `make ui`, `make sim`, CI GitHub Actions, vraie sortie
+
+## Rejeu complet sous Codespaces, 25 novembre 2026 (avant le guidage des flèches)
 
 - Date : 25 novembre 2026
 - Commit : `22851ffd165ce1d1e18be9e0757ff8cefc5b9506`, branche `feat/true-guidance`, arbre propre hors le fichier du patch non suivi

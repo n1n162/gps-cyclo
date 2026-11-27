@@ -23,10 +23,10 @@ Dernière mise à jour : 25 novembre 2026.
 | Carte GVT1 | `core/gvt` | Rejoué | `make gvt-test` sur bac à sable Linux |
 | Rendu carte | `core/mapview`, `polyfill`, `linedraw` | Rejoué | Hors matériel |
 | Conversion OSM vers GVT1 | `tools/osm_to_gvt.py` | Rejoué | Données synthétiques |
-| Map-matching GPX vers OSM | `tools/gpx_to_osm_route.py` | Test présent (non rejoué) | Sens du virage, rond-point (étiquette `junction`) et position affinée ajoutés le 25 novembre 2026 (D19) ; 8 tests, rejoués dans le bac à sable Linux seulement |
-| Conversion vers GCR1 | `tools/route_to_gcr1.py` | Test présent (non rejoué) | Deux types de demi-tour ajoutés (9 et 10), troncature UTF-8 ; rejoué dans le bac à sable Linux seulement |
-| Lecture GCR1 | `core/osm_guidance` | Test présent (non rejoué) | `osm_guidance_next_turn` ajoutée (fournit à l'interface flèche, angle, distance, rond-point) ; rejoué dans le bac à sable Linux seulement |
-| Chargement GCR1 dans le moteur du simulateur | `sim/sim_engine`, `sim/sim_main.c` | Test présent (non rejoué) | Chargement testé ; appelé par `sim_main.c` avec `--guidage` (`make sim GCR1=...`) ; non exécuté, SDL2 absent du bac à sable |
+| Map-matching GPX vers OSM | `tools/gpx_to_osm_route.py` | Rejoué | Sens du virage, rond-point (étiquette `junction`) et position affinée ajoutés (D19) ; 8 tests passés (Codespaces Linux, 25 novembre 2026, commit complet dans « Vérifications GCR1 ») |
+| Conversion vers GCR1 | `tools/route_to_gcr1.py` | Rejoué | Deux types de demi-tour ajoutés (9 et 10), troncature UTF-8 ; 2 tests passés (Codespaces Linux, 25 novembre 2026, commit complet dans « Vérifications GCR1 ») |
+| Lecture GCR1 | `core/osm_guidance` | Rejoué | `osm_guidance_next_turn` (flèche, angle, distance, rond-point) testée sur un tampon et sur un fichier produit par le script (Codespaces Linux, 25 novembre 2026, commit complet dans « Vérifications GCR1 ») |
+| Chargement GCR1 dans le moteur du simulateur | `sim/sim_engine`, `sim/sim_main.c` | Rejoué (moteur) | Moteur : `sim_load_osm_guidance` testée (Codespaces Linux, 25 novembre 2026, commit complet dans « Vérifications GCR1 »). L'appel par `sim/sim_main.c` avec `--guidage` n'a pas été exécuté (SDL2 absent) |
 | Guidage GCR1 dans l'interface | `ui/app.c` | Codé | Le virage vient de `ui_sample_t.turn` (guidage OSM) ; compilé sans avertissement avec LVGL 9.2.2 dans le bac à sable, jamais exécuté ; sans GCR1, aucune flèche |
 | Décodage BLE | `core/ble_decode` | Codé | Test présent, aucune cible Make |
 | Interface LVGL | `ui/` | Codé | Aperçus PC ; matériel non validé |
@@ -50,6 +50,14 @@ Rejeu du 25 novembre 2026 (GitHub Codespaces) :
 - Commit : `22851ffd165ce1d1e18be9e0757ff8cefc5b9506`, branche `feat/true-guidance` en avance de 7 commits sur `origin`, arbre propre hors le fichier du patch non suivi
 - Commande : `make test`, code retour 0, aucun échec, y compris `verify_fit.py`
 - Limites : ce rejeu a eu lieu sous Linux, pas sur le Mac de Nicolas ; la CI GitHub Actions n'a pas été vérifiée ; le niveau « Rejoué » du tableau s'appuie sur ce rejeu.
+
+Rejeu du 25 novembre 2026 après le guidage OSM des flèches (GitHub Codespaces) :
+
+- Machine : Linux 6.8.0-1070-azure, gcc 13.3.0 (Ubuntu 13.3.0-6ubuntu2~24.04.1), Python 3.14.2
+- Commit : `9d48e58103177bee202cc4ea6cc85c4ef7e8511b`, branche `feat/true-guidance` en avance de 13 commits sur `origin`, arbre propre
+- Commande : `make clean` puis `make test`, code retour 0, aucun échec : 8 tests Python GPX vers OSM, 2 tests Python route vers GCR1, lecture d'un fichier GCR1, section « Guidage OSM (GCR1) dans le moteur », `verify_fit.py`
+- Non exécuté : `ui/app.c` (compilé sans avertissement dans le bac à sable avec LVGL 9.2.2, jamais lancé), `make sim` et `make ui`, la CI GitHub Actions, toute vraie sortie
+- Conséquence : les lignes du tableau concernant l'interface restent à « Codé ».
 
 ## Problèmes connus
 
