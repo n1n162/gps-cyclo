@@ -27,7 +27,7 @@ Dernière mise à jour : 25 novembre 2026.
 | Conversion vers GCR1 | `tools/route_to_gcr1.py` | Rejoué | Deux types de demi-tour ajoutés (9 et 10), troncature UTF-8 ; 2 tests passés (Codespaces Linux, 25 novembre 2026, commit complet dans « Vérifications GCR1 ») |
 | Lecture GCR1 | `core/osm_guidance` | Rejoué | `osm_guidance_next_turn` (flèche, angle, distance, rond-point) testée sur un tampon et sur un fichier produit par le script (Codespaces Linux, 25 novembre 2026, commit complet dans « Vérifications GCR1 ») |
 | Chargement GCR1 dans le moteur du simulateur | `sim/sim_engine`, `sim/sim_main.c` | Rejoué (moteur) | Moteur : `sim_load_osm_guidance` testée (Codespaces Linux, 25 novembre 2026, commit complet dans « Vérifications GCR1 »). L'appel par `sim/sim_main.c` avec `--guidage` n'a pas été exécuté (SDL2 absent) |
-| Guidage GCR1 dans l'interface | `ui/app.c` | Codé | Le virage vient de `ui_sample_t.turn` (guidage OSM) ; compilé sans avertissement avec LVGL 9.2.2 dans le bac à sable, jamais exécuté ; sans GCR1, aucune flèche |
+| Guidage GCR1 dans l'interface | `ui/app.c`, `ui/app_preview.c` | Codé | Le virage vient de `ui_sample_t.turn` (guidage OSM). Aperçu sans fenêtre exécuté dans le bac à sable avec un GCR1 fictif de 43 manoeuvres : flèche et distance affichées dans la barre du haut (vérification visuelle, aucun test automatique ; seul le cas demi-tour à gauche a été regardé). `make sim` (SDL2) jamais lancé ; sans GCR1, aucune flèche |
 | Décodage BLE | `core/ble_decode` | Codé | Test présent, aucune cible Make |
 | Interface LVGL | `ui/` | Codé | Aperçus PC ; matériel non validé |
 | Simulateur interactif | `sim/` | Moteur rejoué | Fenêtre SDL2 non relancée sur toutes les machines |
@@ -61,7 +61,7 @@ Rejeu du 25 novembre 2026 après le guidage OSM des flèches (GitHub Codespaces)
 
 ## Problèmes connus
 
-- Sans fichier GCR1 (`--guidage`), l'interface n'affiche aucune flèche de virage : il n'y a plus de repli sur la géométrie de la trace. Les aperçus d'interface (`make ui`) n'ont pas de GCR1 et montrent « Pas de virage proche ». Le guidage n'est pas relié à la position GPS de l'appareil (phase 2).
+- Sans fichier GCR1 (`--guidage` pour le simulateur, `tests/data/guidage.gcr1` pour l'aperçu `make ui`), l'interface n'affiche aucune flèche de virage : il n'y a plus de repli sur la géométrie de la trace. Le guidage n'est pas relié à la position GPS de l'appareil (phase 2).
 - Un virage n'est annoncé que s'il se produit à un changement de voie OSM : une courbe sur la même voie ne donne plus de flèche, contrairement à l'ancien guidage géométrique. La qualité de la classification (seuils de 35, 50 et 120 degrés) n'est pas mesurée sur une vraie sortie. Le nom de la rue à prendre est dans le GCR1 mais non affiché ; l'arrivée n'est pas annoncée.
 - Distance d'une manoeuvre GCR1 : le point de virage est cherché sur la trace GPX tous les 5 m entre deux ancres (précision de l'ordre de 5 m, non mesurée sur une vraie sortie).
 - Capacité du simulateur : 512 manoeuvres (`OSM_SIM_MAX`, 72 Ko), valeur choisie sans mesure sur une vraie sortie.

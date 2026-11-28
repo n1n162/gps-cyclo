@@ -62,6 +62,8 @@ Pour voir les flèches dans le simulateur :
 make sim GPX=sortie.gpx GCR1=route.gcr1
 ```
 
+Pour l'aperçu de l'interface sans fenêtre, copier `route.gcr1` en `tests/data/guidage.gcr1` (fichier ignoré par git), puis lancer `make ui` : `ui/app_preview.c` le charge s'il existe.
+
 Les scripts exigent uniquement la bibliothèque standard Python.
 
 ## Format GCR1

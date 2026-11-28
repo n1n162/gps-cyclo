@@ -48,6 +48,16 @@ Voir [GUIDAGE_OSM.md](GUIDAGE_OSM.md) pour le format GCR1 et son pipeline.
 
 Ces rejoues portent sur le code des outils et du lecteur C. Ils ne constituent pas une validation sur l'ESP32-S3. Ils ne couvraient pas la lecture d'un fichier produit par le script : le test C lisait un tampon fabriqué à la main, ce qui masquait le défaut B13.
 
+## Aperçu de l'interface avec le guidage OSM, bac à sable Linux, 25 novembre 2026
+
+- Commit : aucun (modifications de `ui/app_preview.c` non commitées au moment de l'essai, sur un arbre identique à `9d48e58103177bee202cc4ea6cc85c4ef7e8511b` pour le reste)
+- Machine : bac à sable Linux, gcc 13.3.0, LVGL 9.2.2 (compilé à `-O1`), Python 3.12.3, Pillow 13.0.0
+- Données : parcours synthétique copié en `sortie.gpx`, `replay2.csv`, et un `guidage.gcr1` fictif de 43 manoeuvres (types en rotation, tous les 1,5 km)
+- Commande : `sh ui/build_preview.sh a`
+- Résultat : le guidage est chargé (43 manoeuvres) et l'interface affiche une flèche et « 196 m » à 29,8 km, pour un demi-tour à gauche prévu à 30 km (vérification visuelle, sans test automatique). Les autres types de flèche n'ont pas été regardés
+- Huit contrôles du mode `a` affichent ECHEC : ils sont identiques avec la version précédente de l'interface (construite à partir du commit d'avant D19). Cause probable : ce mode attend une vraie sortie (première montée entre le km 21 et le km 36), pas le parcours synthétique
+- À refaire sur un commit et sur le Mac
+
 ## Rejeu complet après le guidage OSM des flèches, Codespaces, 25 novembre 2026
 
 - Date : 25 novembre 2026
