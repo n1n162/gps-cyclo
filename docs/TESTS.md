@@ -1,6 +1,6 @@
 # Tests
 
-Statut : mise à jour le 25 novembre 2026. Les résultats sont consignés avec la date, le commit, la machine et la commande.
+Statut : mise à jour le 28 novembre 2026. Les résultats sont consignés avec la date, le commit, la machine et la commande.
 
 ## Commandes
 
@@ -48,7 +48,17 @@ Voir [GUIDAGE_OSM.md](GUIDAGE_OSM.md) pour le format GCR1 et son pipeline.
 
 Ces rejoues portent sur le code des outils et du lecteur C. Ils ne constituent pas une validation sur l'ESP32-S3. Ils ne couvraient pas la lecture d'un fichier produit par le script : le test C lisait un tampon fabriqué à la main, ce qui masquait le défaut B13.
 
-## Aperçu de l'interface avec le guidage OSM, bac à sable Linux, 25 novembre 2026
+## Rejeu complet après l'aperçu de l'interface, Codespaces, 28 novembre 2026
+
+- Date : 28 novembre 2026
+- Commit : `61955cdb3dd9181c9dce3a2ca6d921c8a0165e0e`, arbre propre (`git status --short` vide)
+- Machine : GitHub Codespaces, même environnement que les rejeux précédents (Linux 6.8.0-1070-azure, gcc 13.3.0, Python 3.14.2) ; versions non relevées de nouveau
+- Commande : `make clean` puis `make test`
+- Code retour : 0, aucun échec dans la sortie
+- Contrôles réussis : 8 tests Python GPX vers OSM, 2 tests Python route vers GCR1, `test_osm_guidance`, `test_osm_guidance_file`, section GCR1 de `test_sim`, `verify_fit.py`
+- Non couvert : `ui/app.c`, `ui/app_preview.c`, `make ui`, `make sim`, CI GitHub Actions, vraie sortie
+
+## Aperçu de l'interface avec le guidage OSM, bac à sable Linux, 27 novembre 2026
 
 - Commit : aucun (modifications de `ui/app_preview.c` non commitées au moment de l'essai, sur un arbre identique à `9d48e58103177bee202cc4ea6cc85c4ef7e8511b` pour le reste)
 - Machine : bac à sable Linux, gcc 13.3.0, LVGL 9.2.2 (compilé à `-O1`), Python 3.12.3, Pillow 13.0.0
@@ -58,9 +68,9 @@ Ces rejoues portent sur le code des outils et du lecteur C. Ils ne constituent p
 - Huit contrôles du mode `a` affichent ECHEC : ils sont identiques avec la version précédente de l'interface (construite à partir du commit d'avant D19). Cause probable : ce mode attend une vraie sortie (première montée entre le km 21 et le km 36), pas le parcours synthétique
 - À refaire sur un commit et sur le Mac
 
-## Rejeu complet après le guidage OSM des flèches, Codespaces, 25 novembre 2026
+## Rejeu complet après le guidage OSM des flèches, Codespaces, 26 ou 27 novembre 2026
 
-- Date : 25 novembre 2026
+- Date : 26 ou 27 novembre 2026, date exacte non relevée
 - Commit : `9d48e58103177bee202cc4ea6cc85c4ef7e8511b`, branche `feat/true-guidance`, arbre propre
 - Machine : GitHub Codespaces, Linux 6.8.0-1070-azure
 - Versions : gcc 13.3.0 (Ubuntu 13.3.0-6ubuntu2~24.04.1), Python 3.14.2
@@ -69,9 +79,9 @@ Ces rejoues portent sur le code des outils et du lecteur C. Ils ne constituent p
 - Contrôles réussis : 8 tests Python GPX vers OSM (types de virage, catégories, rond-point, distance), 2 tests Python route vers GCR1, `test_osm_guidance` (tampon de 8 manoeuvres), `test_osm_guidance_file`, section GCR1 de `test_sim`, `verify_fit.py`
 - Non couvert : interface (`ui/app.c`), `make ui`, `make sim`, CI GitHub Actions, vraie sortie
 
-## Rejeu complet sous Codespaces, 25 novembre 2026 (avant le guidage des flèches)
+## Rejeu complet sous Codespaces, 25 ou 26 novembre 2026 (avant le guidage des flèches)
 
-- Date : 25 novembre 2026
+- Date : 25 ou 26 novembre 2026, date exacte non relevée
 - Commit : `22851ffd165ce1d1e18be9e0757ff8cefc5b9506`, branche `feat/true-guidance`, arbre propre hors le fichier du patch non suivi
 - Machine : GitHub Codespaces, Linux 6.8.0-1070-azure
 - Versions : gcc 13.3.0 (Ubuntu 13.3.0-6ubuntu2~24.04.1), Python 3.14.2
@@ -80,7 +90,7 @@ Ces rejoues portent sur le code des outils et du lecteur C. Ils ne constituent p
 - Contrôles nouveaux, tous réussis : lecture d'un fichier GCR1 produit par le script, 2 tests Python route vers GCR1, 4 tests Python GPX vers OSM, section « Guidage OSM (GCR1) dans le moteur » de `test_sim`, `verify_fit.py`
 - Écarts connus : rejeu sous Linux et non sur le Mac ; installation des dépendances Python non observée ; CI GitHub Actions non vérifiée
 
-## Contrôle des nouveaux tests de guidage par mutation, 25 novembre 2026 (bac à sable Linux)
+## Contrôle des nouveaux tests de guidage par mutation, 26 novembre 2026 (bac à sable Linux)
 
 Principe : casser volontairement le code dans une copie et vérifier qu'un test échoue.
 

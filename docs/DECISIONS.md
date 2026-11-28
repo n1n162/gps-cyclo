@@ -114,7 +114,7 @@ Format : une décision par entrée, jamais réécrite. Pour changer d'avis, ajou
 - Limites : 512 est un choix sans mesure sur une vraie sortie. Pour le matériel, charger toutes les manoeuvres en RAM n'est pas prévu : un curseur de lecture en flux reste à étudier.
 
 ### D19. Le guidage OSM remplace le guidage géométrique pour les flèches
-- Date : 25 novembre 2026
+- Date : 26 novembre 2026
 - Décision (Nicolas) : le virage affiché vient du GCR1 (`core/osm_guidance`), et non plus de la géométrie de la trace (`core/guidance`). Le guidage OSM porte donc aussi les flèches.
 - Mise en oeuvre : `gpx_to_osm_route.py` calcule le sens du virage sur la trace GPX (mêmes seuils et fenêtre que `core/guidance`) et détecte les ronds-points par l'étiquette OSM ; deux types de demi-tour (9 et 10) s'ajoutent au format ; `osm_guidance_next_turn` fournit à l'interface les champs de l'ancien `guidance_turn_t` ; `ui_sample_t.turn` transporte le virage de la source des mesures vers l'interface ; `sim_main.c` charge le GCR1 avec `--guidage`.
 - Conséquences : sans GCR1, aucune flèche (pas de repli) ; une courbe sur la même voie OSM n'en donne plus ; les aperçus `make ui` n'ont plus de flèche. `core/guidance.c` et `tests/test_guidance.c` sont conservés mais plus utilisés par l'interface : leur suppression reste à décider.

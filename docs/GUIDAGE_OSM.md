@@ -4,7 +4,7 @@
 
 Le branchement GPX vers OpenStreetMap et le format de guidage compact GCR1 sont implémentés côté outils et code commun. Un test de lecture d'un fichier produit par le script a été ajouté le 25 novembre 2026 (voir `docs/TESTS.md`). Les rejeux du 23 novembre sur le Mac de Nicolas ne couvraient pas cette lecture.
 
-Depuis le 25 novembre 2026, le virage affiché par l'interface vient du guidage OSM (D19) : le simulateur charge le GCR1 avec `--guidage` et passe le virage à l'interface. Rien n'est encore relié à la position GPS en temps réel sur le matériel.
+Depuis le 26 novembre 2026, le virage affiché par l'interface vient du guidage OSM (D19) : le simulateur charge le GCR1 avec `--guidage` et passe le virage à l'interface. Rien n'est encore relié à la position GPS en temps réel sur le matériel.
 
 ## Pipeline
 
@@ -97,7 +97,7 @@ Source de vérité du format : `tools/route_to_gcr1.py` et `tests/test_route_to_
 
 ## Distance d'une manoeuvre
 
-`distance_from_start_m` est la distance cumulée le long du GPX (somme des segments, formule haversine, rayon 6 371 008,8 m), c'est-à-dire la mesure de `core/route.c` et de la position du simulateur. Sur le jeu fictif, les deux mesures donnent 66 000,04 m. Depuis le 25 novembre 2026, la valeur est la position du virage sur la trace, cherchée tous les 5 m entre deux ancres, et non la position de l'ancre. Avant, le script cumulait les longueurs des liens OSM avec un décalage d'une ancre (D17).
+`distance_from_start_m` est la distance cumulée le long du GPX (somme des segments, formule haversine, rayon 6 371 008,8 m), c'est-à-dire la mesure de `core/route.c` et de la position du simulateur. Sur le jeu fictif, les deux mesures donnent 66 000,04 m. Depuis le 26 novembre 2026, la valeur est la position du virage sur la trace, cherchée tous les 5 m entre deux ancres, et non la position de l'ancre. Avant, le script cumulait les longueurs des liens OSM avec un décalage d'une ancre (D17).
 
 ## Tests
 

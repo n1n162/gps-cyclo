@@ -1,6 +1,6 @@
 # Bugs et défauts connus
 
-Statut : brouillon. Dernière mise à jour : 25 novembre 2026, `main` à `65ad3c0`, branche `feat/true-guidance` à `e2f2135`.
+Statut : brouillon. Dernière mise à jour : 28 novembre 2026, `main` à `65ad3c0`, branche `feat/true-guidance` à `e2f2135`.
 
 Colonne "Reproduit" : **oui** si une commande et sa sortie le prouvent, **non** si le défaut est seulement consigné. Les défauts de structure (`ui/app.c` monolithique, deux `lv_conf.h`, code probablement orphelin) restent dans `docs/ETAT_DU_PROJET.md`, section "Problèmes connus".
 
@@ -16,12 +16,12 @@ Colonne "Reproduit" : **oui** si une commande et sa sortie le prouvent, **non** 
 | B11 | `test_route` et `test_fit` n'ont aucune assertion en C | oui | Lecture de `tests/test_route.c` et `tests/test_fit.c` le 21 novembre 2026 | `test_fit` est vérifié par `verify_fit.py`. `test_route` affiche seulement des mesures |
 | B12 | `make test` s'arrête sur une trace Python brute (`ModuleNotFoundError`) quand `garmin-fit-sdk` ou `fitdecode` manque | oui | `make test` sur le Mac de Nicolas, 22 novembre 2026 : `No module named 'garmin_fit_sdk'`, code retour 1. Après `pip install garmin-fit-sdk fitdecode`, `verify_fit.py` va jusqu'au bout | Prérequis documenté dans le README, non vérifié par le Makefile. Un message clair serait un changement de code, à valider |
 | B13 | Le lecteur C GCR1 lit 14 octets fixes par manoeuvre, l'écrivain Python en écrit 13 : un fichier réel est refusé ou lu de travers | oui | `make gcr1-test` avec `tests/test_osm_guidance_file.c`, 25 novembre 2026 : échec de `osm_guidance_load` | Correctif dans le patch du 25 novembre 2026 (D16), à passer en « Corrigés » après commit. Le test C d'origine lisait un tampon à zéro |
-| B14 | `sim_load_osm_guidance` n'est appelée nulle part : le guidage OSM du moteur est du code mort | oui | `grep -rn sim_load_osm_guidance`, 25 novembre 2026 | Appelée par `sim/sim_main.c` avec `--guidage` dans le patch du 25 novembre 2026 (D19), à passer en « Corrigés » après commit |
+| B14 | `sim_load_osm_guidance` n'est appelée nulle part : le guidage OSM du moteur est du code mort | oui | `grep -rn sim_load_osm_guidance`, 25 novembre 2026 | Appelée par `sim/sim_main.c` avec `--guidage` dans le patch du 26 novembre 2026 (D19), à passer en « Corrigés » après commit |
 | B15 | Distance des manoeuvres GCR1 mesurée sur les liens OSM et décalée d'une ancre | oui | `tests/test_gpx_to_osm_route.py`, 25 novembre 2026 : 111,2 m annoncés pour 189,8 m | Correctif dans le patch du 25 novembre 2026 (D17). Dérive cumulée sur une vraie sortie non mesurée |
 | B16 | Capacité GCR1 du simulateur fixée à 64 en dur, échec silencieux au-delà | oui | Lecture de `sim/sim_engine.c` ; 100 manoeuvres chargées après correctif | Correctif dans le patch du 25 novembre 2026 (D18) |
-| B17 | `tools/gpx_to_osm_route.py` ne produit que le type `intersection`, à chaque changement d'identifiant de voie OSM | oui | `grep` des types dans le script, 25 novembre 2026 | Sens du virage, rond-point et suppression des changements de voie sans virage ni nom dans le patch du 25 novembre 2026 (D19), à passer en « Corrigés » après commit |
+| B17 | `tools/gpx_to_osm_route.py` ne produit que le type `intersection`, à chaque changement d'identifiant de voie OSM | oui | `grep` des types dans le script, 25 novembre 2026 | Sens du virage, rond-point et suppression des changements de voie sans virage ni nom dans le patch du 26 novembre 2026 (D19), à passer en « Corrigés » après commit |
 | B18 | L'aide `distance_m` de `tests/test_gpx_to_osm_route.py` lit ses points dans l'ordre (longitude, latitude) alors que les appels passent (latitude, longitude) | non | Lecture du code, 25 novembre 2026 | Les trois anciens tests sont tolérants. Le nouveau test utilise `hav` de l'outil |
-| B19 | `sim/build_sim.sh` ne lie pas `core/osm_guidance.c` alors que `sim_engine.c` en dépend : `make sim` ne peut pas se lier | oui (lecture du script et de `sim_engine.c`) | `grep guidance sim/build_sim.sh`, 25 novembre 2026 | Corrigé dans le patch du 25 novembre 2026 ; non exécuté (SDL2 absent du bac à sable) |
+| B19 | `sim/build_sim.sh` ne lie pas `core/osm_guidance.c` alors que `sim_engine.c` en dépend : `make sim` ne peut pas se lier | oui (lecture du script et de `sim_engine.c`) | `grep guidance sim/build_sim.sh`, 26 novembre 2026 | Corrigé dans le patch du 26 novembre 2026 ; non exécuté (SDL2 absent du bac à sable) |
 
 ## Corrigés
 
