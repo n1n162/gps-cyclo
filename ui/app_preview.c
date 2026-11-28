@@ -10,9 +10,32 @@
 #include <math.h>
 #include "app.h"
 #include "cols.h"
+#include "osm_guidance.h"
 
 typedef struct { FILE *f; } fctx;
 static size_t rd(void *c, char *buf, size_t max) { return fread(buf, 1, max, ((fctx *)c)->f); }
+
+/* Guidage OSM facultatif : si tests/data/guidage.gcr1 existe, le prochain virage est calcule a chaque echantillon
+ * (sans lui, l'interface n'affiche aucune fleche). */
+static osm_guidance_t og;
+static osm_maneuver_t og_items[1024];
+static int og_loaded;
+static int og_read(void *ctx, uint32_t off, void *dst, uint32_t len)
+{
+    FILE *f = (FILE *)ctx;
+    if (len == 0) return 0;
+    if (fseek(f, (long)off, SEEK_SET) != 0) return -1;
+    return fread(dst, 1, len, f) == len ? 0 : -1;
+}
+static void og_open(void)
+{
+    FILE *f = fopen("guidage.gcr1", "rb");
+    if (!f) { printf("Guidage OSM : pas de guidage.gcr1, aucune fleche\n"); return; }
+    og_loaded = osm_guidance_load(og_read, f, og_items, 1024, &og) == 0;
+    fclose(f);
+    printf("Guidage OSM : %s (%u manoeuvres)\n", og_loaded ? "charge" : "fichier illisible", og_loaded ? (unsigned)og.count : 0u);
+}
+static void set_turn(ui_sample_t *s) { if (og_loaded) osm_guidance_next_turn(&og, s->pos_m, 700.0f, &s->turn); }
 
 static uint16_t fb[UI_H][UI_W];
 static void flush_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *px)
@@ -96,6 +119,7 @@ int main(int argc, char **argv)
     while (NR < 20000 && fscanf(fp, "%u,%lf,%lf,%lf,%lf,%lf,%d,%d,%d", &R[NR].t, &R[NR].lat, &R[NR].lon, &R[NR].ele, &R[NR].dist, &R[NR].sp, &R[NR].hr, &R[NR].cad, &pw) == 9) NR++;
     fclose(fp);
 
+    og_open();
     lv_init();
     lv_display_t *disp = lv_display_create(UI_W, UI_H);
     static uint16_t buf[UI_W * UI_H];
@@ -212,6 +236,7 @@ int main(int argc, char **argv)
         int i = i0;
         s.time_s = R[i].t - R[0].t; s.hour = (int)(((R[i].t + 7200) / 3600) % 24); s.minute = (int)(((R[i].t + 7200) / 60) % 60);
         s.pos_m = (float)R[i].dist; s.speed_kmh = (float)(R[i].sp * 3.6); s.dist_km = (float)(R[i].dist / 1000.0);
+        set_turn(&s);
         s.avg_kmh = s.dist_km / ((float)s.time_s / 3600.0f); s.ascent_m = 108.0f; s.hr = R[i].hr; s.cad = R[i].cad; s.power = 185;
         s.gps_ok = 1; s.battery_pct = 78; s.on_route = 1;
         ui_app_update(&app, &s); settle();
@@ -307,6 +332,7 @@ int main(int argc, char **argv)
         s.time_s = R[i].t - R[0].t;
         s.hour = (int)(((R[i].t + 7200) / 3600) % 24); s.minute = (int)(((R[i].t + 7200) / 60) % 60);
         s.pos_m = (float)R[i].dist; s.speed_kmh = (float)(R[i].sp * 3.6); s.dist_km = (float)(R[i].dist / 1000.0);
+        set_turn(&s);
         s.avg_kmh = s.dist_km / ((float)s.time_s / 3600.0f); s.ascent_m = asc;
         s.hr = R[i].hr; s.cad = R[i].cad; s.power = -1; s.gps_ok = 1; s.battery_pct = 78; s.on_route = 1;
         clock_t t0 = clock();

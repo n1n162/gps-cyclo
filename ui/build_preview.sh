@@ -1,7 +1,8 @@
 #!/bin/sh
 # Apercu des ecrans sur ordinateur (sans carte) : compile LVGL, rend les pages et simule le toucher.
 # Necessite git, gcc, python3 avec Pillow, et dans tests/data : sortie.gpx, replay2.csv (voir tests/make_replay.py),
-# et facultativement gps.csv (base de cols) pour afficher les noms de montees.
+# et facultativement gps.csv (base de cols) pour afficher les noms de montees, et guidage.gcr1 (voir docs/GUIDAGE_OSM.md)
+# pour afficher les fleches de virage (sans lui, l'interface n'en affiche aucune).
 set -e
 cd "$(dirname "$0")"
 LVGL_TAG=v9.2.2
