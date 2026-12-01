@@ -175,3 +175,78 @@ Mesuré sur le centre de Grenoble (boîte 5.67,45.14,5.78,45.23) avec les surfac
 - Un cap qui change de moins de 1,5 degré entre deux dessins laisse un décalage de quelques pixels aux bords de l'écran entre la carte et la trace ; la carte est redessinée dès que ce seuil est dépassé.
 - La lecture d'une tuile sur la microSD se fait pendant le dessin : une tuile lente bloque l'affichage. En mode sans index RAM, chaque recherche dichotomique effectue plusieurs petites lectures dans l'index du fichier ; le lecteur utilise maintenant un cache LRU de 4 blocs de 512 octets (2 Ko), ce qui regroupe les lectures et reutilise les blocs lors des recherches suivantes. Les tuiles de plus de 64 Ko utilisent le cache optionnel des grosses tuiles ; celles qui dépassent la capacité configurée sont refusées (compteur `too_big`).
 - La fonction de lecture de la microSD pour la carte Waveshare n'est pas écrite.
+
+## Bilan de la carte nationale France — 30 novembre 2026
+
+La génération nationale GVT1 a été réalisée à partir du fichier
+`france-latest.osm.pbf`, avec le convertisseur `tools/osm_pbf_to_gvt.py`.
+
+### Fichier produit
+
+- Fichier final : `france.gvt`
+- Emplacement de travail : `~/Documents/MAP/france.gvt`
+- Taille : 1 701 574 518 octets (environ 1,70 Go)
+- Format : GVT1 version 2, lignes et surfaces
+- Niveaux de zoom : 11 à 15
+- Emprise : `[-20.0332, 31.21, 29.91, 58.1845499]`
+
+### Résultats de conversion
+
+- 13 901 252 chemins linéaires OSM traités
+- 57 276 615 objets de surface OSM traités
+- 4 432 485 surfaces classifiées
+- 60 543 825 fragments indexés
+- 1 065 454 tuiles dans le fichier final
+- Plus grande tuile : 90 865 octets
+
+La base SQLite temporaire utilisée pendant la conversion a été supprimée
+après la génération. Le fichier GVT1 final est autonome.
+
+### Validation sur ordinateur
+
+Le fichier national a été vérifié avec le lecteur C GVT1 et un test
+de validation adapté à la carte nationale.
+
+Résultat du test :
+
+- 1 065 454 tuiles parcourues
+- 37 733 329 lignes décodées
+- 196 804 367 points décodés
+- 22 810 496 surfaces décodées
+- En-tête et index vérifiés
+- Recherche de tuiles par position vérifiée
+- Détection des lectures tronquées vérifiée
+
+Le test s'est terminé avec le résultat `OK carte GVT1`.
+
+Cette validation confirme la structure du fichier et le décodage de ses
+données sur ordinateur. Elle ne constitue pas encore une validation du
+rendu ou des performances sur le matériel ESP32-S3.
+
+### Tuiles dépassant 64 Ko
+
+Six tuiles dépassent la capacité d'un emplacement du cache standard
+de 65 536 octets :
+
+- une tuile au zoom 11 ;
+- cinq tuiles au zoom 12 ;
+- aucune tuile aux zooms 13, 14 et 15.
+
+La plus grande tuile mesure 90 865 octets.
+
+Le lecteur `core/mapview.c` prévoit un cache optionnel pour les grosses
+tuiles, séparé du cache standard. Le dimensionnement final de ce cache
+sur l'ESP32-S3 reste à confirmer lors de l'intégration matérielle.
+
+### État de clôture
+
+La génération et la validation informatique de la carte nationale
+France GVT1 sont terminées.
+
+Le fichier `france.gvt` est prêt à être copié sur une microSD pour les
+essais ultérieurs.
+
+Les essais de lecture depuis la microSD sur l'appareil, le rendu à
+l'écran et les mesures de performance matérielle sont hors du périmètre
+de la création de la carte nationale et restent à réaliser lors de
+l'intégration du GPS.
