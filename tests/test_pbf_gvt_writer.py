@@ -14,6 +14,43 @@ CONVERTER = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(CONVERTER)
 
 
+def test_emprise_et_erreurs_de_surface():
+    """L'emprise ne couvre que les entités stockées ; les erreurs de surface sont comptées."""
+
+    class AireDefectueuse:
+        tags = {"landuse": "forest"}
+
+        def outer_rings(self):
+            raise RuntimeError("anneau illisible")
+
+    db = sqlite3.connect(":memory:")
+    try:
+        db.execute("CREATE TABLE records (tile_key INTEGER NOT NULL, payload BLOB NOT NULL)")
+        handler = CONVERTER.PBFToGVT(db, 11, 15, 8.0, 16.0, 8.0, True)
+
+        # Une ligne assez longue : stockée, elle fixe l'emprise.
+        handler.add_feature("L", CONVERTER.MAJOR, [(5.0, 45.0), (5.1, 45.1)], 11)
+        assert handler.inserted > 0, handler.inserted
+        stored = handler.inserted
+        assert handler.bounds == [5.0, 45.0, 5.1, 45.1], handler.bounds
+
+        # Une ligne minuscule, loin de la première : supprimée à tous les zooms,
+        # donc elle ne doit pas élargir l'emprise.
+        handler.add_feature("L", CONVERTER.MAJOR, [(20.0, 30.0), (20.0000001, 30.0000001)], 11)
+        assert handler.inserted == stored, (handler.inserted, stored)
+        assert handler.bounds == [5.0, 45.0, 5.1, 45.1], handler.bounds
+
+        # Une aire dont la lecture échoue : comptée, jamais stockée, sans effet sur l'emprise.
+        handler.area(AireDefectueuse())
+        assert handler.counts["aires_erreur"] == 1, handler.counts
+        assert handler.counts["surfaces"] == 0, handler.counts
+        assert handler.inserted == stored, (handler.inserted, stored)
+        assert handler.bounds == [5.0, 45.0, 5.1, 45.1], handler.bounds
+    finally:
+        db.close()
+    print("OK emprise des entités stockées et compteur d'erreurs de surface")
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix="test_pbf_gvt_") as tmp:
         db_path = os.path.join(tmp, "records.sqlite")
@@ -95,3 +132,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+    test_emprise_et_erreurs_de_surface()

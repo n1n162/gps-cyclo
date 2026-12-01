@@ -394,7 +394,7 @@ class PBFToGVT(osmium.SimpleHandler):
         self.min_size = min_size
         self.areas = areas
         self.bounds = [180.0, 90.0, -180.0, -90.0]
-        self.counts = {"ways_lignes": 0, "surfaces": 0, "objets_ignores": 0, "aires_osm": 0, "aires_non_classees": 0, "aires_sans_anneau": 0}
+        self.counts = {"ways_lignes": 0, "surfaces": 0, "objets_ignores": 0, "aires_osm": 0, "aires_non_classees": 0, "aires_sans_anneau": 0, "aires_erreur": 0}
         self.inserted = 0
 
     def update_bounds(self, points):
@@ -406,6 +406,16 @@ class PBFToGVT(osmium.SimpleHandler):
 
     def add_feature(self, kind, cls, geom, minzoom):
         # Chaque enregistrement est projeté et découpé séparément par niveau de zoom.
+        # L'emprise de l'en-tête ne couvre que les entités réellement stockées.
+        inserted_before = self.inserted
+        self._add_feature_zooms(kind, cls, geom, minzoom)
+        if self.inserted > inserted_before:
+            if kind == "L":
+                self.update_bounds(geom)
+            else:
+                self.update_bounds([p for ring in geom for p in ring])
+
+    def _add_feature_zooms(self, kind, cls, geom, minzoom):
         for z in range(max(self.zmin, minzoom), self.zmax + 1):
             if kind == "L":
                 pts = []
@@ -460,7 +470,6 @@ class PBFToGVT(osmium.SimpleHandler):
             return
         if len(line) < 2:
             return
-        self.update_bounds(line)
         classification = classify(tags)
         if classification:
             self.counts["ways_lignes"] += 1
@@ -488,12 +497,12 @@ class PBFToGVT(osmium.SimpleHandler):
                     if pts:
                         rings.append(pts)
         except Exception as exc:
+            self.counts["aires_erreur"] += 1
             print(f"  surface ignorée ({exc})", file=sys.stderr)
             return
         if not rings:
             self.counts["aires_sans_anneau"] += 1
             return
-        self.update_bounds([p for r in rings for p in r])
         self.counts["surfaces"] += 1
         self.add_feature("A", classification[0], rings, classification[1])
 
@@ -625,9 +634,10 @@ def main():
 
         print("\nBilan")
         print(f"  Ways linéaires classés : {handler.counts['ways_lignes']:,}")
-        print(f"  Objets surfaciques OSM : {handler.counts['aires_osm']:,}")
+        print(f"  Aires OSM lues (bâtiments inclus) : {handler.counts['aires_osm']:,}")
         print(f"  Surfaces non classées  : {handler.counts['aires_non_classees']:,}")
         print(f"  Surfaces sans anneau   : {handler.counts['aires_sans_anneau']:,}")
+        print(f"  Surfaces en erreur     : {handler.counts['aires_erreur']:,}")
         print(f"  Surfaces classées      : {handler.counts['surfaces']:,}")
         print(f"  Fragments indexés      : {handler.inserted:,}")
         print(f"  Tuiles produites       : {tiles:,}")
@@ -637,7 +647,7 @@ def main():
         print("  Détail par zoom :")
         for z, stats in sorted(zoom_stats.items()):
             print(f"    z{z:02d} : {stats['tiles']:,} tuiles, max {stats['max_bytes']:,} octets, {stats['over_cache']:,} au-dessus du cache")
-        print(f"  Emprise OSM            : {handler.bounds}")
+        print(f"  Emprise des entités stockées : {handler.bounds}")
         if too_big:
             print("ATTENTION : les tuiles dépassant 65 536 octets risquent de ne pas être affichées par le GPS.")
             print("Le lecteur actuel ne peut pas afficher ces tuiles ; le détail par zoom ci-dessus permettra de dimensionner le cache.")
