@@ -76,6 +76,7 @@ gvt-test: $(BUILD)/test_gvt $(BUILD)/test_gvt_index $(BUILD)/test_mapview $(BUIL
 	python3 tests/verify_gvt.py $(BUILD)/synthetic.geojson $(BUILD)/synthetic.gvt
 	$(BUILD)/test_gvt $(BUILD)/synthetic.gvt 45.20 5.00
 	$(BUILD)/test_gvt_index
+	python3 tests/test_inspect_gvt.py $(BUILD)/synthetic.gvt
 	$(BUILD)/test_mapview $(BUILD)/synthetic.gvt
 	$(BUILD)/test_polyfill
 	$(BUILD)/test_linedraw
