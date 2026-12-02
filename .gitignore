@@ -3,6 +3,10 @@ venv/
 .venv/
 *.pbf
 *.csv
+# Cartes generees (france.gvt pese 1,7 Go) : jamais versionnees, voir docs/carte.md pour la recette
+*.gvt
+*.gvl
+*.gvm
 # Donnees personnelles : traces et fichiers d'activite, jamais versionnes
 *.gpx
 *.fit
