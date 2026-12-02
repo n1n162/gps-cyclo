@@ -127,20 +127,8 @@ static gvt_index_cache_block_t *get_index_block(gvt_t *g, uint32_t i)
                 return NULL;
         }
     }
-    /* Verifie aussi le raccord avec les blocs voisins : la dichotomie depend d'un ordre global. */
-    {
-        uint8_t edge[GVT_ENTRY_SIZE];
-        if (first > 0) {
-            uint64_t edge_off = (uint64_t)g->index_offset + (uint64_t)(first - 1) * GVT_ENTRY_SIZE;
-            if (edge_off > UINT32_MAX || g->read(g->ctx, (uint32_t)edge_off, edge, sizeof edge) != 0 ||
-                u64le(edge) >= block->entries[0].key) return NULL;
-        }
-        if (first + count < g->n_tiles) {
-            uint64_t edge_off = (uint64_t)g->index_offset + (uint64_t)(first + count) * GVT_ENTRY_SIZE;
-            if (edge_off > UINT32_MAX || g->read(g->ctx, (uint32_t)edge_off, edge, sizeof edge) != 0 ||
-                block->entries[count - 1].key >= u64le(edge)) return NULL;
-        }
-    }
+    /* L'ordre global de l'index n'est pas reverifie ici : chaque verification de raccord coutait deux
+     * lectures SD de plus par bloc. Il est controle hors ligne (gvt_load_index, tests/verify_gvt.py). */
     block->first = first;
     block->stamp = ++g->index_cache_clock;
     block->valid = 1;
