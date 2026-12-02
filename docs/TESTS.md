@@ -123,6 +123,22 @@ Cause des 5 échecs, lue dans `tests/test_sim.c` (lignes 29 à 59) : le test exi
 | Décodage BLE | Compilation à la main : `gcc -O2 -Wall -Wextra -Icore tests/test_ble.c core/ble_decode.c -lm` | Réussi, 35 lignes OK. Aucune règle du Makefile ne lance ce test |
 | Nommage réel, interface, simulateur | `make nommage`, `make ui`, `make sim` | **Non lancés** : fichiers personnels, téléchargement de LVGL, SDL2 et accord de Nicolas requis |
 
+### Branche `carte-france`, rejeu du 2 décembre 2026 (`3e49fab`, bac à sable Linux, gcc 13.3.0, Python 3.12.3, Pyosmium 4.3.2)
+
+| Test | Commande | Résultat |
+|---|---|---|
+| Suite principale | `make test` | Réussi (code retour 0) |
+| Carte GVT1, rendu, recherche d'index national synthétique, outil d'inspection | `make gvt-test` | Réussi (code retour 0), six verdicts OK. Recherche d'index : 16 lectures au plus (48 avant le retrait des contrôles de raccord) |
+| Assemblage PBF vers GVT1, emprise, erreurs de surface | `make pbf-writer-test` | Réussi (code retour 0), deux verdicts OK. Le test d'emprise échoue avec l'ancien convertisseur |
+| Mémoire et comportements indéfinis | Compilation à la main avec `-fsanitize=address,undefined` de `test_gvt`, `test_mapview` et `test_gvt_index` sur `build/synthetic.gvt` | Réussi (code retour 0), aucun rapport |
+| Convertisseur sur un vrai PBF minuscule (3 chemins, fabriqué avec Pyosmium) | Essai manuel, hors dépôt | Emprise `[5.6, 45.1, 5.74, 45.2]` ; l'ancien convertisseur donnait `[5.6, 45.1, 20.001, 50.001]` à cause d'un bâtiment lointain non écrit |
+| Carte nationale `france.gvt` | **Non lancée ici** (fichier absent du dépôt et du bac à sable) | Voir ci-dessous |
+| Interface, simulateur, build ESP-IDF, matériel | `make ui`, `make sim`, `idf.py build` | **Non lancés** : SDL2, LVGL, chaîne ESP-IDF et appareil requis |
+
+### Carte nationale, Mac de Nicolas, 30 novembre 2026
+
+Test de validation adapté à la carte nationale, non versionné : 1 065 454 tuiles, 37 733 329 lignes, 196 804 367 points et 22 810 496 surfaces décodés, verdict `OK carte GVT1` (chiffres de `docs/carte.md`). Commande, commit, durée et sha256 non consignés. Niveau de preuve : rejoué, traçabilité incomplète.
+
 ### Rejeu sur la machine de Nicolas
 
 | Date | Commit | Machine | `make test` | `make gvt-test` | `make map-test` | Remarques |

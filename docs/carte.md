@@ -173,10 +173,11 @@ Mesuré sur le centre de Grenoble (boîte 5.67,45.14,5.78,45.23) avec les surfac
 - Le convertisseur PBF utilise Pyosmium et SQLite pour traiter les grands fichiers sans charger toutes les géométries en mémoire. Le temps de conversion et l'espace temporaire disque dépendent de la taille du PBF et des niveaux de zoom.
 - Le rendu n'a été essayé que sur ordinateur. Le temps d'un dessin complet de la carte sur l'ESP32-S3 n'est pas mesuré : sur le PC de développement, un dessin complet de la carte de Grenoble avec surfaces (jusqu'à 7 800 segments) prend 5 à 17 ms.
 - Un cap qui change de moins de 1,5 degré entre deux dessins laisse un décalage de quelques pixels aux bords de l'écran entre la carte et la trace ; la carte est redessinée dès que ce seuil est dépassé.
-- La lecture d'une tuile sur la microSD se fait pendant le dessin : une tuile lente bloque l'affichage. En mode sans index RAM, chaque recherche dichotomique effectue plusieurs petites lectures dans l'index du fichier ; le lecteur utilise maintenant un cache LRU de 4 blocs de 512 octets (2 Ko), ce qui regroupe les lectures et reutilise les blocs lors des recherches suivantes. Les tuiles de plus de 64 Ko utilisent le cache optionnel des grosses tuiles ; celles qui dépassent la capacité configurée sont refusées (compteur `too_big`).
-- La fonction de lecture de la microSD pour la carte Waveshare n'est pas écrite.
+- La lecture d'une tuile sur la microSD se fait pendant le dessin : une tuile lente bloque l'affichage. En mode sans index RAM, chaque recherche dichotomique effectue plusieurs petites lectures dans l'index du fichier ; le lecteur utilise maintenant un cache LRU de 4 blocs de 512 octets (2 Ko), ce qui regroupe les lectures. Sur un index de la taille de la carte nationale (1 065 454 tuiles), une recherche coûte au plus 16 lectures (mesuré avec un index synthétique, `tests/test_gvt_index.c`) ; les contrôles de raccord entre blocs, retirés le 2 décembre 2026, en coûtaient 48. Le cache de 4 blocs ne conserve que la fin du chemin de la dichotomie : une même recherche répétée coûte encore 16 lectures. Le temps réel sur la microSD n'est pas mesuré ; un index creux en PSRAM reste possible si la mesure l'exige. Les tuiles de plus de 64 Ko utilisent le cache optionnel des grosses tuiles ; celles qui dépassent la capacité configurée sont refusées (compteur `too_big`).
+- Le montage et la lecture de la microSD sont écrits (`main/sd_card.c`, `main/main.c` : mode SDMMC 1 bit, GPIO 11 pour l'horloge, 10 pour la commande, 9 pour D0) mais n'ont jamais tourné sur l'appareil. Le brochage doit être confirmé avec le tableau Waveshare de la révision utilisée avant tout flashage. La carte doit être formatée en FAT32, sauf si exFAT est activé dans la configuration ESP-IDF (option documentée comme facultative).
+- Taille du fichier : le lecteur utilise `ftell` et `fseek` avec des `long`. Si `long` fait 32 bits sur l'ESP32-S3 (non vérifié ; afficher `sizeof(long)` au démarrage), la limite pratique est 2 147 483 647 octets, pas 4 Go. `france.gvt` fait 1 701 574 518 octets : à revoir avant d'ajouter le zoom 16 ou d'autres régions.
 
-## Bilan de la carte nationale France — 30 novembre 2026
+## Bilan de la carte nationale France, 30 novembre 2026
 
 La génération nationale GVT1 a été réalisée à partir du fichier
 `france-latest.osm.pbf`, avec le convertisseur `tools/osm_pbf_to_gvt.py`.
@@ -188,13 +189,13 @@ La génération nationale GVT1 a été réalisée à partir du fichier
 - Taille : 1 701 574 518 octets (environ 1,70 Go)
 - Format : GVT1 version 2, lignes et surfaces
 - Niveaux de zoom : 11 à 15
-- Emprise : `[-20.0332, 31.21, 29.91, 58.1845499]`
+- Emprise écrite dans l'en-tête : `[-20.0332, 31.21, 29.91, 58.1845499]`. Cette valeur est fausse : la version du convertisseur qui a produit ce fichier calculait l'emprise sur tous les chemins lus, même non écrits. Le convertisseur corrigé (2 décembre 2026) ne le fait plus. Pour ce fichier : `python3 tools/inspect_gvt.py france.gvt --patch-bbox` (sur une copie), sans régénération.
 
 ### Résultats de conversion
 
 - 13 901 252 chemins linéaires OSM traités
-- 57 276 615 objets de surface OSM traités
-- 4 432 485 surfaces classifiées
+- 57 276 615 aires OSM lues (bâtiments inclus)
+- 4 432 485 surfaces classées
 - 60 543 825 fragments indexés
 - 1 065 454 tuiles dans le fichier final
 - Plus grande tuile : 90 865 octets
@@ -205,7 +206,13 @@ après la génération. Le fichier GVT1 final est autonome.
 ### Validation sur ordinateur
 
 Le fichier national a été vérifié avec le lecteur C GVT1 et un test
-de validation adapté à la carte nationale.
+de validation adapté à la carte nationale, exécuté sur le Mac de Nicolas.
+Niveau de preuve : rejoué, traçabilité incomplète. Ce test adapté n'est pas
+dans le dépôt (`tests/test_gvt.c` est calé sur le jeu synthétique et échoue
+sur un autre fichier, essayé le 2 décembre 2026 sur un mini GVT issu d'un vrai
+PBF). Sa commande, le commit, la durée et le sha256 de `france.gvt` n'ont pas
+été consignés : les relever avec `python3 tools/inspect_gvt.py france.gvt`
+(sha256, ordre de l'index, tuiles par zoom).
 
 Résultat du test :
 
@@ -240,8 +247,9 @@ sur l'ESP32-S3 reste à confirmer lors de l'intégration matérielle.
 
 ### État de clôture
 
-La génération et la validation informatique de la carte nationale
-France GVT1 sont terminées.
+La génération de la carte nationale France GVT1 est terminée. Restent à
+faire : consigner la validation (voir ci-dessus) et corriger l'emprise de
+l'en-tête.
 
 Le fichier `france.gvt` est prêt à être copié sur une microSD pour les
 essais ultérieurs.
