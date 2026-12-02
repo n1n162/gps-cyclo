@@ -57,7 +57,7 @@ void app_main(void)
 
     long file_size = ftell(file);
     if (file_size <= 0 || (uint64_t)file_size > UINT32_MAX) {
-        ESP_LOGE(TAG, "Taille GVT1 invalide ou superieure a 4 Go");
+        ESP_LOGE(TAG, "Taille GVT1 illisible (ftell echoue) ou superieure a 4 Go");
         goto cleanup;
     }
 
