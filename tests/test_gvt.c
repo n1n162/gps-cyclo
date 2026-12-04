@@ -17,6 +17,58 @@ static int read_file(void *ctx, uint32_t off, void *dst, uint32_t len)
     return fread(dst, 1, len, f) == len ? 0 : -1;
 }
 
+typedef struct { const uint8_t *data; uint32_t length; uint32_t max_read; } header_ctx_t;
+static int read_header(void *ctx, uint32_t off, void *dst, uint32_t len)
+{
+    header_ctx_t *m = ctx;
+    if ((uint64_t)off + len > m->length || (m->max_read && len > m->max_read)) return -1;
+    memcpy(dst, m->data + off, len);
+    return 0;
+}
+
+static void test_open_bounds(FILE *f, uint32_t actual_size)
+{
+    uint8_t h[GVT_HEADER_SIZE];
+    header_ctx_t ctx = { h, sizeof h, 0 };
+    gvt_t g;
+    uint32_t index_offset, n_tiles;
+    CHECK(fseek(f, 0, SEEK_SET) == 0 && fread(h, 1, sizeof h, f) == sizeof h,
+          "lecture de l'en-tete pour tests de limites");
+    if (fails) return;
+    index_offset = (uint32_t)h[16] | ((uint32_t)h[17] << 8) | ((uint32_t)h[18] << 16) | ((uint32_t)h[19] << 24);
+    n_tiles = (uint32_t)h[12] | ((uint32_t)h[13] << 8) | ((uint32_t)h[14] << 16) | ((uint32_t)h[15] << 24);
+    CHECK(gvt_open(&g, read_header, &ctx, actual_size) == 0, "ouverture avec taille de fichier exacte");
+    {
+        gvt_entry_t *tmp = malloc((size_t)n_tiles * sizeof *tmp);
+        CHECK(tmp != NULL, "allocation du test de lecture d'index");
+        if (tmp) {
+            CHECK(gvt_load_index(&g, tmp, n_tiles) != 0,
+                  "refus d'une lecture d'index interrompue (fichier de test limite a l'en-tete)");
+            free(tmp);
+        }
+    }
+    CHECK(gvt_open(&g, read_header, &ctx, GVT_HEADER_SIZE - 1) != 0, "refus d'un fichier plus court que l'en-tete");
+    ctx.max_read = GVT_HEADER_SIZE - 1;
+    CHECK(gvt_open(&g, read_header, &ctx, actual_size) != 0, "refus d'une lecture d'en-tete partielle");
+    ctx.max_read = 0;
+    CHECK(gvt_open(&g, read_header, &ctx, index_offset + n_tiles * GVT_ENTRY_SIZE - 1u) != 0,
+          "refus d'un index tronque d'un octet");
+    {
+        uint8_t saved[4];
+        memcpy(saved, h + 16, 4);
+        memset(h + 16, 0, 4);
+        CHECK(gvt_open(&g, read_header, &ctx, actual_size) != 0, "refus d'un index place dans l'en-tete");
+        memcpy(h + 16, saved, 4);
+    }
+    {
+        uint8_t saved[4];
+        memcpy(saved, h + 12, 4);
+        memset(h + 12, 0xFF, 4);
+        CHECK(gvt_open(&g, read_header, &ctx, actual_size) != 0, "refus d'un index annonce au-dela du fichier");
+        memcpy(h + 12, saved, 4);
+    }
+}
+
 static double seg_dist(double px, double py, double ax, double ay, double bx, double by)
 {
     double dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
@@ -48,15 +100,77 @@ int main(int argc, char **argv)
     fseek(f, 0, SEEK_END);
     file_size = ftell(f);
 
-    CHECK(gvt_open(&g, read_file, f) == 0, "en-tete invalide");
+    CHECK(gvt_open(&g, read_file, f, (uint32_t)file_size) == 0, "en-tete invalide");
     if (fails) return 1;
     CHECK(g.zmin == 11 && g.zmax == 15 && g.extent == GVT_EXTENT, "zooms %u-%u, etendue %u", g.zmin, g.zmax, g.extent);
     CHECK(g.version == GVT_VERSION, "version %u attendue %u", g.version, GVT_VERSION);
+    test_open_bounds(f, (uint32_t)file_size);
     CHECK(g.n_tiles > 0, "aucune tuile");
     index = malloc(g.n_tiles * sizeof *index);
     CHECK(gvt_load_index(&g, index, g.n_tiles - 1) != 0, "un tampon d'index trop petit doit etre refuse");
     CHECK(gvt_load_index(&g, index, g.n_tiles) == 0, "index invalide");
+    {
+        gvt_entry_t bad = index[0];
+        CHECK(gvt_read_tile(&g, &bad, blob, sizeof blob) > 0, "lecture de la premiere tuile");
+        bad = index[0]; bad.offset = 0;
+        CHECK(gvt_read_tile(&g, &bad, blob, sizeof blob) < 0, "refus d'une tuile qui chevauche l'en-tete/index");
+        bad = index[0]; bad.offset = (uint32_t)file_size - 1u; bad.size = 2;
+        CHECK(gvt_read_tile(&g, &bad, blob, sizeof blob) < 0, "refus d'une tuile qui depasse la fin du fichier");
+        bad = index[0]; bad.size = 0;
+        CHECK(gvt_read_tile(&g, &bad, blob, sizeof blob) < 0, "refus d'une tuile de taille nulle");
+    }
     if (fails) return 1;
+
+    /* Compare explicitement les deux modes de recherche : index RAM et index lu dans le fichier. */
+    {
+        const uint32_t samples[] = { 0, g.n_tiles / 2, g.n_tiles - 1 };
+        gvt_entry_t expected, actual;
+        for (unsigned s = 0; s < sizeof samples / sizeof samples[0]; s++) {
+            const gvt_entry_t *ram = &index[samples[s]];
+            int found = gvt_find_entry(&g, (int)(ram->key >> 32),
+                                       (uint32_t)((ram->key >> 16) & 0xFFFFu),
+                                       (uint32_t)(ram->key & 0xFFFFu), &expected);
+            CHECK(found == 1, "recherche explicite avec index RAM (entree %u)", samples[s]);
+            if (found == 1)
+                CHECK(expected.key == ram->key && expected.offset == ram->offset && expected.size == ram->size,
+                      "resultat RAM different de l'index (entree %u)", samples[s]);
+        }
+
+        /* Desactive l'index RAM : les memes recherches doivent lire l'index sur le fichier. */
+        g.index = NULL;
+        for (unsigned s = 0; s < sizeof samples / sizeof samples[0]; s++) {
+            const gvt_entry_t *ram = &index[samples[s]];
+            int found = gvt_find_entry(&g, (int)(ram->key >> 32),
+                                       (uint32_t)((ram->key >> 16) & 0xFFFFu),
+                                       (uint32_t)(ram->key & 0xFFFFu), &actual);
+            CHECK(found == 1, "recherche fichier : entree %u introuvable (code %d)", samples[s], found);
+            if (found == 1)
+                CHECK(actual.key == ram->key && actual.offset == ram->offset && actual.size == ram->size,
+                      "resultat fichier different de l'index RAM (entree %u)", samples[s]);
+        }
+        CHECK(gvt_find_entry(&g, g.zmin, 65535u, 65535u, &actual) == 0,
+              "une tuile absente doit etre signalee en mode fichier");
+        CHECK(gvt_find_entry(&g, 3, 4, 4, &actual) == 0,
+              "un zoom hors plage doit etre absent en mode fichier");
+
+        /* Une seconde recherche dans le meme bloc doit reutiliser les 512 octets deja lus. */
+        {
+            uint32_t hits_before;
+            const gvt_entry_t *ram = &index[g.n_tiles / 2];
+            int z = (int)(ram->key >> 32);
+            uint32_t x = (uint32_t)((ram->key >> 16) & 0xFFFFu);
+            uint32_t y = (uint32_t)(ram->key & 0xFFFFu);
+            CHECK(gvt_find_entry(&g, z, x, y, &actual) == 1,
+                  "premiere recherche repetee en mode cache");
+            hits_before = g.index_cache_hits;
+            CHECK(gvt_find_entry(&g, z, x, y, &actual) == 1,
+                  "seconde recherche repetee en mode cache");
+            CHECK(g.index_cache_hits > hits_before,
+                  "le cache d'index n'a enregistre aucun hit");
+        }
+        CHECK(g.index_cache_loads > 0, "aucun bloc d'index n'a ete charge");
+        g.index = index;
+    }
 
     for (uint32_t i = 0; i < g.n_tiles; i++) {
         const gvt_entry_t *e = &index[i];

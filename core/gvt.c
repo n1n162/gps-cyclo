@@ -1,19 +1,21 @@
 #include "gvt.h"
 #include <math.h>
+#include <limits.h>
 #include <string.h>
 
 static uint16_t u16le(const uint8_t *p) { return (uint16_t)(p[0] | (p[1] << 8)); }
 static uint32_t u32le(const uint8_t *p) { return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24); }
 static uint64_t u64le(const uint8_t *p) { return (uint64_t)u32le(p) | ((uint64_t)u32le(p + 4) << 32); }
 
-int gvt_open(gvt_t *g, gvt_read_fn read, void *ctx)
+int gvt_open(gvt_t *g, gvt_read_fn read, void *ctx, uint32_t file_size)
 {
     uint8_t h[GVT_HEADER_SIZE];
-    if (!g || !read) return -1;
+    if (!g || !read || file_size < GVT_HEADER_SIZE) return -1;
     memset(g, 0, sizeof(*g));
     if (read(ctx, 0, h, sizeof h) != 0) return -1;
     if (memcmp(h, "GVT1", 4) != 0 || (u16le(h + 4) != 1 && u16le(h + 4) != GVT_VERSION) || u16le(h + 6) != GVT_EXTENT) return -1;
     g->read = read;
+    g->file_size = file_size;
     g->ctx = ctx;
     g->version = u16le(h + 4);
     g->extent = u16le(h + 6);
@@ -25,7 +27,11 @@ int gvt_open(gvt_t *g, gvt_read_fn read, void *ctx)
     g->south_e7 = (int32_t)u32le(h + 24);
     g->east_e7 = (int32_t)u32le(h + 28);
     g->north_e7 = (int32_t)u32le(h + 32);
-    if (g->zmin > g->zmax || g->zmax > 16 || g->index_offset < GVT_HEADER_SIZE) return -1;
+    if (g->zmin > g->zmax || g->zmax > 16 || g->index_offset < GVT_HEADER_SIZE || g->n_tiles == 0) return -1;
+    {
+        uint64_t index_end = (uint64_t)g->index_offset + (uint64_t)g->n_tiles * GVT_ENTRY_SIZE;
+        if (index_end > file_size || index_end > UINT32_MAX) return -1;
+    }
     return 0;
 }
 
@@ -45,6 +51,14 @@ int gvt_load_index(gvt_t *g, gvt_entry_t *buf, uint32_t capacity)
             e->offset = u32le(p + 8);
             e->size = u32le(p + 12);
             if (done + i > 0 && e->key <= buf[done + i - 1].key) return -1;   /* index trie strictement */
+            if (e->size == 0 || (uint64_t)e->offset < (uint64_t)g->index_offset + (uint64_t)g->n_tiles * GVT_ENTRY_SIZE ||
+                (uint64_t)e->offset + e->size > g->file_size) return -1;
+            {
+                uint32_t z = (uint32_t)(e->key >> 32);
+                uint32_t x = (uint32_t)((e->key >> 16) & 0xFFFFu);
+                uint32_t y = (uint32_t)(e->key & 0xFFFFu);
+                if (z < g->zmin || z > g->zmax || x >= (1u << z) || y >= (1u << z)) return -1;
+            }
         }
         done += n;
     }
@@ -66,9 +80,96 @@ const gvt_entry_t *gvt_find(const gvt_t *g, int z, uint32_t x, uint32_t y)
     return NULL;
 }
 
+/* Charge un bloc contigu de 32 entrees (512 octets) ou le retrouve dans le cache LRU. */
+static gvt_index_cache_block_t *get_index_block(gvt_t *g, uint32_t i)
+{
+    uint32_t first = (i / GVT_INDEX_CACHE_ENTRIES) * GVT_INDEX_CACHE_ENTRIES;
+    uint32_t count = g->n_tiles - first;
+    int victim = -1;
+    uint32_t oldest = UINT32_MAX;
+    uint8_t raw[GVT_ENTRY_SIZE * GVT_INDEX_CACHE_ENTRIES];
+    uint64_t off;
+
+    if (count > GVT_INDEX_CACHE_ENTRIES) count = GVT_INDEX_CACHE_ENTRIES;
+    for (uint32_t b = 0; b < GVT_INDEX_CACHE_BLOCKS; b++) {
+        gvt_index_cache_block_t *block = &g->index_cache[b];
+        if (block->valid && block->first == first) {
+            block->stamp = ++g->index_cache_clock;
+            g->index_cache_hits++;
+            return block;
+        }
+        if (!block->valid) { victim = (int)b; break; }
+        if (block->stamp < oldest) { oldest = block->stamp; victim = (int)b; }
+    }
+    if (victim < 0) return NULL;
+
+    gvt_index_cache_block_t *block = &g->index_cache[victim];
+    block->valid = 0;  /* ne jamais conserver un ancien bloc si le remplissage echoue */
+    off = (uint64_t)g->index_offset + (uint64_t)first * GVT_ENTRY_SIZE;
+    if (off > UINT32_MAX ||
+        g->read(g->ctx, (uint32_t)off, raw, count * GVT_ENTRY_SIZE) != 0)
+        return NULL;
+    for (uint32_t j = 0; j < count; j++) {
+        const uint8_t *p = raw + j * GVT_ENTRY_SIZE;
+        block->entries[j].key = u64le(p);
+        block->entries[j].offset = u32le(p + 8);
+        block->entries[j].size = u32le(p + 12);
+        if (j && block->entries[j].key <= block->entries[j - 1].key) return NULL;
+        {
+            gvt_entry_t *e = &block->entries[j];
+            uint64_t index_end = (uint64_t)g->index_offset + (uint64_t)g->n_tiles * GVT_ENTRY_SIZE;
+            uint32_t z = (uint32_t)(e->key >> 32);
+            uint32_t x = (uint32_t)((e->key >> 16) & 0xFFFFu);
+            uint32_t y = (uint32_t)(e->key & 0xFFFFu);
+            if (e->size == 0 || (uint64_t)e->offset < index_end ||
+                (uint64_t)e->offset + e->size > g->file_size ||
+                z < g->zmin || z > g->zmax || x >= (1u << z) || y >= (1u << z))
+                return NULL;
+        }
+    }
+    /* L'ordre global de l'index n'est pas reverifie ici : chaque verification de raccord coutait deux
+     * lectures SD de plus par bloc. Il est controle hors ligne (gvt_load_index, tests/verify_gvt.py). */
+    block->first = first;
+    block->stamp = ++g->index_cache_clock;
+    block->valid = 1;
+    g->index_cache_loads++;
+    return block;
+}
+
+/* Acces a une entree de l'index : RAM complete si disponible, sinon cache de blocs SD. */
+static int get_index_entry(gvt_t *g, uint32_t i, gvt_entry_t *out)
+{
+    if (!g || !out || i >= g->n_tiles) return -1;
+    if (g->index) { *out = g->index[i]; return 0; }
+    if (!g->read) return -1;
+    gvt_index_cache_block_t *block = get_index_block(g, i);
+    if (!block) return -1;
+    *out = block->entries[i - block->first];
+    return 0;
+}
+
+int gvt_find_entry(gvt_t *g, int z, uint32_t x, uint32_t y, gvt_entry_t *out)
+{
+    uint64_t key;
+    uint32_t lo = 0, hi;
+    if (!g || !out || z < g->zmin || z > g->zmax || x > 65535u || y > 65535u) return 0;
+    key = GVT_KEY(z, x, y);
+    hi = g->n_tiles;
+    while (lo < hi) {
+        uint32_t mid = lo + (hi - lo) / 2;
+        gvt_entry_t e;
+        if (get_index_entry(g, mid, &e) != 0) return -1;
+        if (e.key == key) { *out = e; return 1; }
+        if (e.key < key) lo = mid + 1; else hi = mid;
+    }
+    return 0;
+}
+
 int gvt_read_tile(const gvt_t *g, const gvt_entry_t *e, uint8_t *buf, uint32_t capacity)
 {
-    if (!g || !g->read || !e || !buf || e->size > capacity) return -1;
+    if (!g || !g->read || !e || !buf || e->size == 0 || e->size > capacity || e->size > INT32_MAX ||
+        (uint64_t)e->offset < (uint64_t)g->index_offset + (uint64_t)g->n_tiles * GVT_ENTRY_SIZE ||
+        (uint64_t)e->offset + e->size > g->file_size) return -1;
     if (g->read(g->ctx, e->offset, buf, e->size) != 0) return -1;
     return (int)e->size;
 }

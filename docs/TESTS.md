@@ -10,7 +10,7 @@ Ce document explique comment lancer les tests et consigne chaque rejeu avec sa d
 |---|---|---|
 | `make test` | Alertes, guidage, format de `gps.csv`, moteur du simulateur, montées, noms de cols, trace, FIT, puis `verify_fit.py`, sur un jeu fictif généré | aucun (python3, `garmin-fit-sdk` et `fitdecode` requis, sinon arrêt à `verify_fit.py`, voir B12) |
 | `make cols-format-test` | Lecture du format de `gps.csv` | aucun |
-| `make gvt-test` | Carte GVT1 (format, lecture, vue, remplissage, tracé de lignes) et conversion Overpass | aucun |
+| `make gvt-test` | Carte GVT1 (format, lecture, vue, remplissage, tracé de lignes) et conversion de fixtures GeoJSON synthétiques ; ne teste pas le convertisseur PBF | aucun |
 | `make map-test` | Ancien format de carte GVM1 | aucun (`tests/data/fixture_overpass.geojson` est versionné) |
 | `make nommage` | Nommage des montées avec une vraie base de cols | `tests/data/sortie.gpx` et `tests/data/gps.csv` |
 | `make ui` | Six scénarios d'aperçu de l'interface, télécharge LVGL 9.2.2 | `tests/data/replay2.csv`, généré depuis `tests/data/sortie.gpx` |
@@ -48,7 +48,7 @@ Pourquoi ce jeu : les anciens tests s'appuyaient sur la sortie personnelle de r�
 | `test_route.c` | `core/route`, `core/matcher` | `make test` | jeu fictif (`replay.csv`) |
 | `test_sim.c` | `sim/sim_engine` | `make test` | jeu fictif |
 | `test_fit.c`, `verify_fit.py` | `core/fit` | `make test` | jeu fictif (`replay2.csv`, le test écrit `ride*.fit`) |
-| `test_gvt.c`, `test_mapview.c`, `test_polyfill.c`, `test_linedraw.c`, `verify_gvt.py`, `test_overpass.py` | Carte GVT1, rendu, conversion | `make gvt-test` | données synthétiques de `make_gvt_fixture.py` |
+| `test_gvt.c`, `test_mapview.c`, `test_polyfill.c`, `test_linedraw.c`, `verify_gvt.py` | Carte GVT1, rendu, verification sur donnees synthetiques | `make gvt-test` | données synthétiques de `make_gvt_fixture.py` |
 | `test_map_data.c` | `core/map_data` (GVM1) | `make map-test` | `fixture_overpass.geojson` |
 | `test_ble.c` | `core/ble_decode` | aucune cible Make | aucune |
 | `name_real.c` | Nommage avec la vraie base | `make nommage` | `sortie.gpx`, `gps.csv` personnels |
@@ -118,10 +118,36 @@ Cause des 5 échecs, lue dans `tests/test_sim.c` (lignes 29 à 59) : le test exi
 
 | Test | Commande | Résultat |
 |---|---|---|
-| Carte GVT1, rendu, conversion Overpass | `make gvt-test` | Réussi (code retour 0), cinq verdicts de synthèse OK |
+| Carte GVT1, rendu et ancienne conversion GeoJSON/Overpass (historique) | `make gvt-test` | Réussi (code retour 0), cinq verdicts de synthèse OK |
 | Ancien format GVM1 | `make map-test` | Réussi (code retour 0) |
 | Décodage BLE | Compilation à la main : `gcc -O2 -Wall -Wextra -Icore tests/test_ble.c core/ble_decode.c -lm` | Réussi, 35 lignes OK. Aucune règle du Makefile ne lance ce test |
 | Nommage réel, interface, simulateur | `make nommage`, `make ui`, `make sim` | **Non lancés** : fichiers personnels, téléchargement de LVGL, SDL2 et accord de Nicolas requis |
+
+### Branche `carte-france`, rejeu du 4 décembre 2026 (dernier commit de code « main : message de taille GVT1 plus exact », bac à sable Linux, gcc 13.3.0, Python 3.12.3, Pyosmium 4.3.2)
+
+| Test | Commande | Résultat |
+|---|---|---|
+| Suite principale | `make test` | Réussi (code retour 0) |
+| Carte GVT1, rendu, recherche d'index national synthétique, outil d'inspection | `make gvt-test` | Réussi (code retour 0), six verdicts OK. Recherche d'index : 16 lectures au plus (48 avant le retrait des contrôles de raccord) |
+| Assemblage PBF vers GVT1, emprise, erreurs de surface | `make pbf-writer-test` | Réussi (code retour 0), deux verdicts OK. Le test d'emprise échoue avec l'ancien convertisseur |
+| Mémoire et comportements indéfinis | Compilation à la main avec `-fsanitize=address,undefined` de `test_gvt`, `test_mapview` et `test_gvt_index` sur `build/synthetic.gvt` | Réussi (code retour 0), aucun rapport |
+| Convertisseur sur un vrai PBF minuscule (3 chemins, fabriqué avec Pyosmium) | Essai manuel, hors dépôt | Emprise `[5.6, 45.1, 5.74, 45.2]` ; l'ancien convertisseur donnait `[5.6, 45.1, 20.001, 50.001]` à cause d'un bâtiment lointain non écrit |
+| Carte nationale `france.gvt` | **Non lancée ici** (fichier absent du dépôt et du bac à sable) | Voir ci-dessous |
+| Interface, simulateur, build ESP-IDF, matériel | `make ui`, `make sim`, `idf.py build` | **Non lancés** : SDL2, LVGL, chaîne ESP-IDF et appareil requis |
+
+### Carte nationale, Mac de Nicolas, 30 novembre 2026
+
+Test de validation adapté à la carte nationale, non versionné : 1 065 454 tuiles, 37 733 329 lignes, 196 804 367 points et 22 810 496 surfaces décodés, verdict `OK carte GVT1` (chiffres de `docs/carte.md`). Commande, commit, durée et sha256 non consignés. Niveau de preuve : rejoué, traçabilité incomplète.
+
+### Mac de Nicolas, 4 décembre 2026 (branche `carte-france` après `git am` des deux patchs de revue)
+
+| Test | Commande | Résultat |
+|---|---|---|
+| Suite principale, tests de la carte, assemblage PBF | `make test`, `make gvt-test`, `make pbf-writer-test` (commit local `81b4899`, tous les commits de revue appliqués) | Réussi : trois codes retour à 0. `make gvt-test` : six verdicts OK, dont `test_gvt_index` (16 lectures au plus par recherche) et `test_inspect_gvt`. `make pbf-writer-test` : deux verdicts OK |
+| Inspection de la carte nationale | `python3 tools/inspect_gvt.py france.gvt` | Réussi : index à ordre strict, bornes valides, 1 065 454 tuiles, six tuiles de plus de 65 536 octets (90 865 octets au maximum, z12/2024/1443). sha256 avant correction `ad1a39cea3bc4695fb8cbe9a3974446debb8ac07ec9ead9d56c3a228ecc76d0a` |
+| Correction de l'emprise | `python3 tools/inspect_gvt.py france.gvt --patch-bbox` (confirmation donnée) | Réussi : en-tête réécrit, relu identique à l'emprise des tuiles du zoom 15 `[-5.1525879, 41.3273263, 9.8547363, 51.3168805]`. sha256 après correction `098a4a045db72dca22a9034c98ce5b2b94229c8cb099da9cd268ac85d93ee18a` |
+| Simulateur avec la carte nationale | `make sim GPX=Petit_tour_du_lac_de_Vouglan.gpx COLS=gps.csv CARTE=france.gvt` | Réussi : 1 065 454 tuiles, zooms 11 à 15, 100 % du parcours (54,1 km) couvert. Recherche de tuile en mode fichier (`gvt_find_entry`). Aucune mesure de temps, aucun essai sur l'appareil |
+| Aperçus de l'interface | `make ui` | **Échec**, identique sur `9280699` (avant les changements de revue) : mode `h`, sept contrôles sur huit en échec, les autres modes non lancés. Cause déduite, non corrigée : fenêtre du km 21 au km 36 écrite en dur (`ui/app_preview.c`, lignes 122 et 123) alors que `tests/data/replay2.csv` s'arrête à 17 789,56 m. Voir B13 |
 
 ### Rejeu sur la machine de Nicolas
 

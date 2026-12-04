@@ -40,7 +40,7 @@ Format : une décision par entrée, jamais réécrite. Pour changer d'avis, ajou
 
 ### D06. Format de carte GVT1
 - Date : 24 octobre 2026
-- Décision : tuiles vectorielles GVT1 (`core/gvt.*`, `tools/osm_to_gvt.py`, `docs/carte.md`). L'ancien format GVM1 est conservé provisoirement.
+- Décision : tuiles vectorielles GVT1 produites depuis OSM PBF (`core/gvt.*`, `tools/osm_pbf_to_gvt.py`, `docs/carte.md`). L'ancien format GVM1 est conservé provisoirement.
 - Sujet ouvert : date de retrait de GVM1 (voir "Décisions à prendre").
 
 ### D07. Rendu de carte
@@ -93,6 +93,21 @@ Format : une décision par entrée, jamais réécrite. Pour changer d'avis, ajou
 - Conséquences : `tests/test_cols.c` attend les noms du jeu fictif et reçoit ses fichiers en arguments (B02). `cols_fixture.csv` n'est plus utilisé.
 - Un défaut du simulateur découvert grâce à ce jeu est corrigé dans un commit séparé (B09, `e5263a7`). Ce correctif modifie du code existant et a été fait sans accord explicite préalable (règle 2 de `CLAUDE.md`) : il reste à valider par Nicolas.
 
+### D16. Source de la carte : PBF seul, chaîne Overpass retirée
+- Date : 4 décembre 2026 (constatée à la relecture de la branche `carte-france`, `9280699`)
+- Décision : la carte GVT1 se génère uniquement depuis un fichier `.osm.pbf` avec `tools/osm_pbf_to_gvt.py`. Retirés de la branche : `tools/overpass_fetch.py` et `tests/test_overpass.py`. `tools/osm_to_gvt.py` est devenu `tests/geojson_to_gvt_fixture.py`.
+- Statut : validé par Nicolas le 4 décembre 2026. L'ancien code est archivé sous le tag `archive/chaine-overpass`, posé sur `origin/main` (`fe79959`) avant la fusion (règle 2 de `CLAUDE.md`).
+
+### D17. Les cartes générées ne sont pas versionnées
+- Date : 4 décembre 2026
+- Décision : `france.gvt` (1,7 Go) et les autres cartes générées (`*.gvt`, `*.gvl`, `*.gvm`) restent hors du dépôt, ajoutés à `.gitignore`. Le dépôt garde la recette : commande de génération, date et origine du PBF, sha256 et taille du fichier, compteurs du bilan (`docs/carte.md`).
+- Raison : taille, données dérivées d'OpenStreetMap (licence ODbL, attribution à conserver), et le fichier se régénère.
+
+### D18. Fusion de `carte-france` dans `main` par squash
+- Date : 4 décembre 2026
+- Décision : une seule PR, fusionnée par squash. La branche `carte-france` est conservée après la fusion : elle garde le détail de ses commits (titres répétés ou en anglais).
+- Raison : un historique lisible dans `main`. Un découpage en plusieurs PR (convertisseur et carte, lecteur, socle ESP-IDF) a été écarté : plus long à préparer pour le même résultat.
+
 ## Décisions à prendre
 
 | Sujet | Options | Éléments à réunir |
@@ -100,6 +115,7 @@ Format : une décision par entrée, jamais réécrite. Pour changer d'avis, ajou
 | Avenir de GVM1 | Archiver sous tag puis retirer, ou conserver | Seul appelant : `tests/test_map_data.c` (vérifié dans l'index) |
 | Décodeur BLE (`core/ble_decode`) | Brancher son test dans une cible Make et l'intégrer à l'application, ou archiver | Appelé seulement par son test. Aucune règle du Makefile ne compile `tests/test_ble.c` (Makefile lu le 19 novembre 2026) |
 | Structure de `ui/app.c` | Découper en plusieurs fichiers | Mesure de la taille réelle |
+| Index creux en PSRAM pour la recherche de tuiles | Une clé tous les 32 enregistrements (environ 266 Ko), ou garder la recherche dichotomique sur la microSD | Temps réel d'une recherche et d'un dessin complet sur l'appareil (16 lectures par recherche mesurées sur un index synthétique) |
 | Branche `ecran-demarrage` | Fusionner, continuer ou archiver sous tag | 1 commit (`b7df9ff`, 15 novembre), 3 fichiers ajoutés (`ui/splash.c`, `ui/splash.h`, `tools/splash_to_c.py`), aucun fichier modifié, non branché dans le Makefile ni dans `ui/app.c`. Fusion sans conflit attendue |
 | Jeux de test pour `make ui` et `make nommage` | Les ramener au jeu fictif, ou garder les fichiers personnels | B10 : `ui` n'a pas besoin de la vraie base, `nommage` si |
 | Stratégie de nommage | Règle unique pour les fichiers et dossiers | n/a |
