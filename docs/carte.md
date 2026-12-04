@@ -173,7 +173,7 @@ Mesuré sur le centre de Grenoble (boîte 5.67,45.14,5.78,45.23) avec les surfac
 - Le convertisseur PBF utilise Pyosmium et SQLite pour traiter les grands fichiers sans charger toutes les géométries en mémoire. Le temps de conversion et l'espace temporaire disque dépendent de la taille du PBF et des niveaux de zoom.
 - Le rendu n'a été essayé que sur ordinateur. Le temps d'un dessin complet de la carte sur l'ESP32-S3 n'est pas mesuré : sur le PC de développement, un dessin complet de la carte de Grenoble avec surfaces (jusqu'à 7 800 segments) prend 5 à 17 ms.
 - Un cap qui change de moins de 1,5 degré entre deux dessins laisse un décalage de quelques pixels aux bords de l'écran entre la carte et la trace ; la carte est redessinée dès que ce seuil est dépassé.
-- La lecture d'une tuile sur la microSD se fait pendant le dessin : une tuile lente bloque l'affichage. En mode sans index RAM, chaque recherche dichotomique effectue plusieurs petites lectures dans l'index du fichier ; le lecteur utilise maintenant un cache LRU de 4 blocs de 512 octets (2 Ko), ce qui regroupe les lectures. Sur un index de la taille de la carte nationale (1 065 454 tuiles), une recherche coûte au plus 16 lectures (mesuré avec un index synthétique, `tests/test_gvt_index.c`) ; les contrôles de raccord entre blocs, retirés le 2 décembre 2026, en coûtaient 48. Le cache de 4 blocs ne conserve que la fin du chemin de la dichotomie : une même recherche répétée coûte encore 16 lectures. Le temps réel sur la microSD n'est pas mesuré ; un index creux en PSRAM reste possible si la mesure l'exige. Les tuiles de plus de 64 Ko utilisent le cache optionnel des grosses tuiles ; celles qui dépassent la capacité configurée sont refusées (compteur `too_big`).
+- La lecture d'une tuile sur la microSD se fait pendant le dessin : une tuile lente bloque l'affichage. En mode sans index RAM, chaque recherche dichotomique effectue plusieurs petites lectures dans l'index du fichier ; le lecteur utilise maintenant un cache LRU de 4 blocs de 512 octets (2 Ko), ce qui regroupe les lectures. Sur un index de la taille de la carte nationale (1 065 454 tuiles), une recherche coûte au plus 16 lectures (mesuré avec un index synthétique, `tests/test_gvt_index.c`) ; les contrôles de raccord entre blocs, retirés le 4 décembre 2026, en coûtaient 48. Le cache de 4 blocs ne conserve que la fin du chemin de la dichotomie : une même recherche répétée coûte encore 16 lectures. Le temps réel sur la microSD n'est pas mesuré ; un index creux en PSRAM reste possible si la mesure l'exige. Les tuiles de plus de 64 Ko utilisent le cache optionnel des grosses tuiles ; celles qui dépassent la capacité configurée sont refusées (compteur `too_big`).
 - Le montage et la lecture de la microSD sont écrits (`main/sd_card.c`, `main/main.c` : mode SDMMC 1 bit, GPIO 11 pour l'horloge, 10 pour la commande, 9 pour D0) mais n'ont jamais tourné sur l'appareil. Le brochage doit être confirmé avec le tableau Waveshare de la révision utilisée avant tout flashage. La carte doit être formatée en FAT32, sauf si exFAT est activé dans la configuration ESP-IDF (option documentée comme facultative).
 - Taille du fichier : le lecteur utilise `ftell` et `fseek` avec des `long`. Si `long` fait 32 bits sur l'ESP32-S3 (non vérifié ; afficher `sizeof(long)` au démarrage), la limite pratique est 2 147 483 647 octets, pas 4 Go. `france.gvt` fait 1 701 574 518 octets : à revoir avant d'ajouter le zoom 16 ou d'autres régions.
 
@@ -187,9 +187,10 @@ La génération nationale GVT1 a été réalisée à partir du fichier
 - Fichier final : `france.gvt`
 - Emplacement de travail : `~/Documents/MAP/france.gvt`
 - Taille : 1 701 574 518 octets (environ 1,70 Go)
+- sha256 : `098a4a045db72dca22a9034c98ce5b2b94229c8cb099da9cd268ac85d93ee18a` (après correction de l'emprise, 4 décembre 2026). Avant correction : `ad1a39cea3bc4695fb8cbe9a3974446debb8ac07ec9ead9d56c3a228ecc76d0a`
 - Format : GVT1 version 2, lignes et surfaces
 - Niveaux de zoom : 11 à 15
-- Emprise écrite dans l'en-tête : `[-20.0332, 31.21, 29.91, 58.1845499]`. Cette valeur est fausse : la version du convertisseur qui a produit ce fichier calculait l'emprise sur tous les chemins lus, même non écrits. Le convertisseur corrigé (2 décembre 2026) ne le fait plus. Pour ce fichier : `python3 tools/inspect_gvt.py france.gvt --patch-bbox` (sur une copie), sans régénération.
+- Emprise écrite dans l'en-tête : `[-20.0332, 31.21, 29.91, 58.1845499]`. Cette valeur était fausse : la version du convertisseur qui a produit ce fichier calculait l'emprise sur tous les chemins lus, même non écrits. Le convertisseur corrigé (4 décembre 2026) ne le fait plus. Pour ce fichier, l'en-tête a été corrigé le 4 décembre 2026 avec `python3 tools/inspect_gvt.py france.gvt --patch-bbox` (16 octets, sans régénération) : emprise actuelle `[-5.1525879, 41.3273263, 9.8547363, 51.3168805]`, identique à celle des tuiles du zoom 15 (France métropolitaine, aucune tuile hors de France).
 
 ### Résultats de conversion
 
@@ -209,10 +210,11 @@ Le fichier national a été vérifié avec le lecteur C GVT1 et un test
 de validation adapté à la carte nationale, exécuté sur le Mac de Nicolas.
 Niveau de preuve : rejoué, traçabilité incomplète. Ce test adapté n'est pas
 dans le dépôt (`tests/test_gvt.c` est calé sur le jeu synthétique et échoue
-sur un autre fichier, essayé le 2 décembre 2026 sur un mini GVT issu d'un vrai
-PBF). Sa commande, le commit, la durée et le sha256 de `france.gvt` n'ont pas
-été consignés : les relever avec `python3 tools/inspect_gvt.py france.gvt`
-(sha256, ordre de l'index, tuiles par zoom).
+sur un autre fichier, essayé le 4 décembre 2026 sur un mini GVT issu d'un vrai
+PBF). Sa commande, le commit, la durée et la source du PBF n'ont pas été
+consignés. Le sha256 de `france.gvt` et l'état de l'index (ordre strict,
+bornes valides) ont été relevés le 4 décembre 2026 avec
+`python3 tools/inspect_gvt.py france.gvt`.
 
 Résultat du test :
 
@@ -247,9 +249,9 @@ sur l'ESP32-S3 reste à confirmer lors de l'intégration matérielle.
 
 ### État de clôture
 
-La génération de la carte nationale France GVT1 est terminée. Restent à
-faire : consigner la validation (voir ci-dessus) et corriger l'emprise de
-l'en-tête.
+La génération de la carte nationale France GVT1 est terminée et l'emprise de
+l'en-tête est corrigée. Reste à consigner : le commit du convertisseur, la
+durée de génération et la date de la source PBF.
 
 Le fichier `france.gvt` est prêt à être copié sur une microSD pour les
 essais ultérieurs.

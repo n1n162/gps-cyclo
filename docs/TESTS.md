@@ -123,7 +123,7 @@ Cause des 5 échecs, lue dans `tests/test_sim.c` (lignes 29 à 59) : le test exi
 | Décodage BLE | Compilation à la main : `gcc -O2 -Wall -Wextra -Icore tests/test_ble.c core/ble_decode.c -lm` | Réussi, 35 lignes OK. Aucune règle du Makefile ne lance ce test |
 | Nommage réel, interface, simulateur | `make nommage`, `make ui`, `make sim` | **Non lancés** : fichiers personnels, téléchargement de LVGL, SDL2 et accord de Nicolas requis |
 
-### Branche `carte-france`, rejeu du 2 décembre 2026 (`3e49fab`, bac à sable Linux, gcc 13.3.0, Python 3.12.3, Pyosmium 4.3.2)
+### Branche `carte-france`, rejeu du 4 décembre 2026 (dernier commit de code « main : message de taille GVT1 plus exact », bac à sable Linux, gcc 13.3.0, Python 3.12.3, Pyosmium 4.3.2)
 
 | Test | Commande | Résultat |
 |---|---|---|
@@ -138,6 +138,15 @@ Cause des 5 échecs, lue dans `tests/test_sim.c` (lignes 29 à 59) : le test exi
 ### Carte nationale, Mac de Nicolas, 30 novembre 2026
 
 Test de validation adapté à la carte nationale, non versionné : 1 065 454 tuiles, 37 733 329 lignes, 196 804 367 points et 22 810 496 surfaces décodés, verdict `OK carte GVT1` (chiffres de `docs/carte.md`). Commande, commit, durée et sha256 non consignés. Niveau de preuve : rejoué, traçabilité incomplète.
+
+### Mac de Nicolas, 4 décembre 2026 (branche `carte-france` après `git am` des deux patchs de revue)
+
+| Test | Commande | Résultat |
+|---|---|---|
+| Inspection de la carte nationale | `python3 tools/inspect_gvt.py france.gvt` | Réussi : index à ordre strict, bornes valides, 1 065 454 tuiles, six tuiles de plus de 65 536 octets (90 865 octets au maximum, z12/2024/1443). sha256 avant correction `ad1a39cea3bc4695fb8cbe9a3974446debb8ac07ec9ead9d56c3a228ecc76d0a` |
+| Correction de l'emprise | `python3 tools/inspect_gvt.py france.gvt --patch-bbox` (confirmation donnée) | Réussi : en-tête réécrit, relu identique à l'emprise des tuiles du zoom 15 `[-5.1525879, 41.3273263, 9.8547363, 51.3168805]`. sha256 après correction `098a4a045db72dca22a9034c98ce5b2b94229c8cb099da9cd268ac85d93ee18a` |
+| Simulateur avec la carte nationale | `make sim GPX=Petit_tour_du_lac_de_Vouglan.gpx COLS=gps.csv CARTE=france.gvt` | Réussi : 1 065 454 tuiles, zooms 11 à 15, 100 % du parcours (54,1 km) couvert. Recherche de tuile en mode fichier (`gvt_find_entry`). Aucune mesure de temps, aucun essai sur l'appareil |
+| Aperçus de l'interface | `make ui` | **Échec**, identique sur `9280699` (avant les changements de revue) : mode `h`, sept contrôles sur huit en échec, les autres modes non lancés. Cause déduite, non corrigée : fenêtre du km 21 au km 36 écrite en dur (`ui/app_preview.c`, lignes 122 et 123) alors que `tests/data/replay2.csv` s'arrête à 17 789,56 m. Voir B13 |
 
 ### Rejeu sur la machine de Nicolas
 
