@@ -143,6 +143,7 @@ Test de validation adapté à la carte nationale, non versionné : 1 065 454 tui
 
 | Test | Commande | Résultat |
 |---|---|---|
+| Suite principale, tests de la carte, assemblage PBF | `make test`, `make gvt-test`, `make pbf-writer-test` (commit local `81b4899`, tous les commits de revue appliqués) | Réussi : trois codes retour à 0. `make gvt-test` : six verdicts OK, dont `test_gvt_index` (16 lectures au plus par recherche) et `test_inspect_gvt`. `make pbf-writer-test` : deux verdicts OK |
 | Inspection de la carte nationale | `python3 tools/inspect_gvt.py france.gvt` | Réussi : index à ordre strict, bornes valides, 1 065 454 tuiles, six tuiles de plus de 65 536 octets (90 865 octets au maximum, z12/2024/1443). sha256 avant correction `ad1a39cea3bc4695fb8cbe9a3974446debb8ac07ec9ead9d56c3a228ecc76d0a` |
 | Correction de l'emprise | `python3 tools/inspect_gvt.py france.gvt --patch-bbox` (confirmation donnée) | Réussi : en-tête réécrit, relu identique à l'emprise des tuiles du zoom 15 `[-5.1525879, 41.3273263, 9.8547363, 51.3168805]`. sha256 après correction `098a4a045db72dca22a9034c98ce5b2b94229c8cb099da9cd268ac85d93ee18a` |
 | Simulateur avec la carte nationale | `make sim GPX=Petit_tour_du_lac_de_Vouglan.gpx COLS=gps.csv CARTE=france.gvt` | Réussi : 1 065 454 tuiles, zooms 11 à 15, 100 % du parcours (54,1 km) couvert. Recherche de tuile en mode fichier (`gvt_find_entry`). Aucune mesure de temps, aucun essai sur l'appareil |

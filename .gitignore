@@ -19,6 +19,10 @@ build/
 __pycache__/
 .aider*
 sim/lvgl/
+ui/lvgl/
+
+# Images d'ecran produites par make ui (ui/app_preview.c)
+tests/data/screen_*.rgb565
 
 # Image C generee pour l'ecran de demarrage (environ 300 Ko binaires)
 ui/splash_img.c
