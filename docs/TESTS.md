@@ -51,6 +51,7 @@ Pourquoi ce jeu : les anciens tests s'appuyaient sur la sortie personnelle de r�
 | `test_osm_guidance.c` | `core/osm_guidance` sur un tampon fabriqué à la main (dont `osm_guidance_next_turn`) | `make test`, `make gcr1-test` | aucune |
 | `test_osm_guidance_file.c`, `make_gcr1_fixture.py` | `core/osm_guidance` sur un fichier produit par `route_to_gcr1.py` | `make test`, `make gcr1-test` | fichier GCR1 généré |
 | `test_route_to_gcr1.py`, `test_gpx_to_osm_route.py` | `tools/route_to_gcr1.py`, `tools/gpx_to_osm_route.py` | `make test`, `make gcr1-test` | données construites dans le test |
+| `test_pbf_extract_ways.py` | `tools/pbf_extract_ways.py` : 6 tests sur un petit `.osm.pbf` fabriqué par Pyosmium (couloir, marge, grille, erreurs, chaîne jusqu'à la manoeuvre) | `make test`, `make gcr1-test` | PBF et GPX construits dans le test |
 | `test_sim.c` (section « Guidage OSM ») | `sim_load_osm_guidance` : 100 manoeuvres, dépassement de capacité, fichier absent | `make test` | GCR1 fabriqués par `make_gcr1_fixture.py` |
 | `test_fit.c`, `verify_fit.py` | `core/fit` | `make test` | jeu fictif (`replay2.csv`, le test écrit `ride*.fit`) |
 | `test_gvt.c`, `test_mapview.c`, `test_polyfill.c`, `test_linedraw.c`, `verify_gvt.py` | Carte GVT1, rendu, verification sur donnees synthetiques | `make gvt-test` | données synthétiques de `make_gvt_fixture.py` |
@@ -154,6 +155,15 @@ Test de validation adapté à la carte nationale, non versionné : 1 065 454 tui
 | Correction de l'emprise | `python3 tools/inspect_gvt.py france.gvt --patch-bbox` (confirmation donnée) | Réussi : en-tête réécrit, relu identique à l'emprise des tuiles du zoom 15 `[-5.1525879, 41.3273263, 9.8547363, 51.3168805]`. sha256 après correction `098a4a045db72dca22a9034c98ce5b2b94229c8cb099da9cd268ac85d93ee18a` |
 | Simulateur avec la carte nationale | `make sim GPX=Petit_tour_du_lac_de_Vouglan.gpx COLS=gps.csv CARTE=france.gvt` | Réussi : 1 065 454 tuiles, zooms 11 à 15, 100 % du parcours (54,1 km) couvert. Recherche de tuile en mode fichier (`gvt_find_entry`). Aucune mesure de temps, aucun essai sur l'appareil |
 | Aperçus de l'interface | `make ui` | **Échec**, identique sur `9280699` (avant les changements de revue) : mode `h`, sept contrôles sur huit en échec, les autres modes non lancés. Cause déduite, non corrigée : fenêtre du km 21 au km 36 écrite en dur (`ui/app_preview.c`, lignes 122 et 123) alors que `tests/data/replay2.csv` s'arrête à 17 789,56 m. Voir B13 |
+
+### Extracteur PBF, bac à sable Linux, 6 décembre 2026
+
+- Date : 6 décembre 2026
+- Commit : `1afc129d68358b972638510b4a94d038ff9142a8` (clone du bac à sable, fusion de `main` et de la branche du guidage)
+- Machine : bac à sable Linux, gcc 13.3.0, Python 3.12.3, Pyosmium 4.3.2
+- Commande : `make clean` puis `make test`, code retour 0 ; `python3 tests/test_pbf_extract_ways.py` : 6 tests réussis
+- Contrôle par mutation : 8 mutations de `tools/pbf_extract_ways.py` (premier ou dernier point seul testé, voisinage de grille réduit en x ou en y, échantillonnage du parcours trop espacé, marge élargie, filtre `highway` supprimé, identifiants de points supprimés) ; deux ont survécu au premier essai, les tests ont été complétés, les huit sont détectées
+- Non couvert : vrai fichier `.osm.pbf` (temps et mémoire), Mac, CI GitHub Actions après la fusion
 
 ### Guidage OSM, Mac de Nicolas, 5 décembre 2026
 

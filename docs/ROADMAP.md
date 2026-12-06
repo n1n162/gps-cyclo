@@ -24,7 +24,7 @@ Critère de fin : un clone neuf compile et passe `make test-all` sans fichier pe
 - Décider du sort de GVM1 et du décodeur BLE, tous deux appelés seulement par leurs tests.
 - Intégrer l'écran de démarrage au simulateur et à l'interface.
 - Intégration continue minimale : workflow GitHub Actions présent (`.github/workflows/build.yml`, lance `make test`) depuis la branche `feat/true-guidance`. Reste à vérifier le résultat des exécutions et à épingler l'image et la version de Python.
-- Guidage OSM : rejouer les correctifs sur le Mac, avec `make sim GCR1=...` sur une vraie sortie ; mesurer capacité, décalage de distance et qualité des flèches sur cette sortie ; afficher le nom de la rue (vérifier les glyphes de la police) et annoncer l'arrivée ; décider de la suppression de `core/guidance` ; chargement en flux pour le matériel (phase 2).
+- Guidage OSM : lancer `pbf_extract_ways.py` sur un vrai `.osm.pbf` (temps et mémoire), puis `make sim GCR1=...` sur une vraie sortie ; mesurer capacité, décalage de distance, durée du map-matching et qualité des flèches ; afficher le nom de la rue (vérifier les glyphes de la police) et annoncer l'arrivée ; décider de la suppression de `core/guidance` ; chargement en flux pour le matériel (phase 2).
 - Découper `ui/app.c` (environ 2100 lignes), une responsabilité à la fois, avec les tests rejoués au vert à chaque étape.
 
 Critère de fin : tests au vert, aucun problème connu de priorité haute dans ETAT_DU_PROJET.md.

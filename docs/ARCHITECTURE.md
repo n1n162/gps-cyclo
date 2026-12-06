@@ -67,7 +67,8 @@ Ce découpage sert de base à la réorganisation prévue dans `docs/ROADMAP.md`.
     Cartes : fichier OpenStreetMap .osm.pbf -> tools/osm_pbf_to_gvt.py -> fichier .gvt
              .gvt -> core/gvt -> core/mapview (+ polyfill, linedraw) -> ui (carte)
 
-    Guidage : GPX + voies OSM (JSON) -> tools/gpx_to_osm_route.py -> route GPS-CYCLO-ROUTE-1
+    Guidage : fichier .osm.pbf + GPX -> tools/pbf_extract_ways.py -> voies OSM (JSON)
+              voies + GPX -> tools/gpx_to_osm_route.py -> route GPS-CYCLO-ROUTE-1
               route -> tools/route_to_gcr1.py -> fichier .gcr1 -> core/osm_guidance -> ui (flèche de virage)
 
     Enregistrement : mesures -> core/fit -> fichier FIT (export manuel vers Strava)

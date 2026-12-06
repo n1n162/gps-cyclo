@@ -135,6 +135,13 @@ Format : une décision par entrée, jamais réécrite. Pour changer d'avis, ajou
 - Conséquences : sans GCR1, aucune flèche (pas de repli) ; une courbe sur la même voie OSM n'en donne plus ; les aperçus `make ui` n'ont plus de flèche. `core/guidance.c` et `tests/test_guidance.c` sont conservés mais plus utilisés par l'interface : leur suppression reste à décider.
 - Limites : qualité de la classification non mesurée sur une vraie sortie ; nom de rue et arrivée non affichés ; interface non exécutée dans le bac à sable (SDL2 absent).
 
+### D23. Les voies du guidage viennent du fichier PBF de la carte
+- Date : 6 décembre 2026
+- Décision (Nicolas) : un extracteur lit le `.osm.pbf` de la carte (Pyosmium) et écrit les voies routières proches du parcours au format Overpass ; `gpx_to_osm_route.py` ne change pas. La restauration d'`overpass_fetch.py` est écartée.
+- Raison : D16 a retiré la chaîne Overpass de `main` (une seule source OpenStreetMap, aucun accès réseau) ; le guidage dépendait de cette chaîne pour ses données.
+- Mise en oeuvre : `tools/pbf_extract_ways.py` (couloir de 150 m par défaut, voie gardée entière si un de ses points est dans le couloir) ; `osmium==4.3.2` dans `requirements.txt`.
+- Limites : essayé seulement sur un petit fichier fabriqué dans les tests ; temps et mémoire sur un vrai PBF non mesurés ; le map-matching teste chaque ancre contre toutes les voies extraites.
+
 ## Décisions à prendre
 
 | Sujet | Options | Éléments à réunir |
