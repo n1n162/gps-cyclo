@@ -61,6 +61,7 @@ gcr1-test: $(BUILD)/test_osm_guidance $(BUILD)/test_osm_guidance_file $(BUILD)/g
 	$(BUILD)/test_osm_guidance_file $(BUILD)/gcr1/fixture.gcr1
 	python3 tests/test_route_to_gcr1.py
 	python3 tests/test_gpx_to_osm_route.py
+	python3 tests/test_pbf_extract_ways.py
 
 $(BUILD)/name_real: tests/name_real.c core/cols.c core/climb.c core/route.c | $(BUILD)
 	$(CC) $(CFLAGS) $^ -lm -o $@

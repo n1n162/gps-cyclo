@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Map-match a GPX to a connected OSM bicycle-road graph.
 
-Input OSM files are Overpass JSON with way geometry (``out body geom`` is
-recommended; geometry-only files are also accepted, using coordinates as node
-identifiers). This is an offline preprocessing tool, not an on-device router.
+Input OSM files are JSON in Overpass format with way geometry, as written by
+tools/pbf_extract_ways.py (Overpass ``out body geom`` output is also accepted;
+geometry-only files too, using coordinates as node identifiers). This is an offline preprocessing tool, not an on-device router.
 """
 import argparse
 import bisect
