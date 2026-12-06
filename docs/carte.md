@@ -1,10 +1,10 @@
 # Carte hors ligne : tuiles vectorielles GVT1
 
-Cette conception remplace le format GVM1 (`core/map_data.*`, `tools/osm_to_gvm.py`, `docs/carte_hors_ligne.md`), qui relisait tout le fichier à chaque affichage, sans index ni niveaux de zoom. GVM1 est toujours dans le dépôt, inutilisé.
+Cette conception utilise exclusivement les fichiers OpenStreetMap .osm.pbf comme source de la carte. Le convertisseur PBF produit GVT1 en flux, avec stockage temporaire SQLite. Le format historique GVM1 est indépendant et n'est pas utilisé par cette carte.
 
 ## Principe
 
-Une carte est un fichier unique sur la microSD. Il contient des **tuiles** de la grille XYZ (Web Mercator), chacune avec les lignes et les surfaces à dessiner à un zoom donné. L'appareil ne lit que les 2 à 12 tuiles visibles, grâce à un index chargé en PSRAM au démarrage. La carte est dessinée dans une image en mémoire, qui n'est refaite que quand c'est nécessaire.
+Une carte est un fichier unique sur la microSD. Il contient des **tuiles** de la grille XYZ (Web Mercator), chacune avec les lignes et les surfaces à dessiner à un zoom donné. L'appareil ne lit que les tuiles visibles. Pour une carte nationale, l'index peut rester sur la microSD et être recherché par dichotomie, sans le charger en PSRAM. La carte est dessinée dans une image en mémoire, qui n'est refaite que quand c'est nécessaire.
 
 Contenu (format version 2) :
 - **lignes** : routes, chemins, cours d'eau, voies ferrées ;
@@ -87,15 +87,15 @@ Dans les deux cas, le hook `ui_hooks.map_cfg_changed` signale chaque changement,
 
 | Fichier | Rôle |
 |---|---|
-| `tools/overpass_fetch.py` | téléchargement d'un extrait depuis l'API Overpass, par cellules, avec reprise |
-| `tools/osm_to_gvt.py` | convertisseur PC : GeoJSON ou JSON Overpass, un ou plusieurs fichiers, vers GVT1 (bibliothèque standard uniquement) |
+| `tools/osm_pbf_to_gvt.py` | convertisseur unique .osm.pbf vers GVT1 ; lecture Pyosmium, stockage temporaire SQLite |
+| `tools/osm_pbf_to_gvl.py` | extraction des noms de villes et villages depuis le même PBF vers GVL1 |
 | `core/gvt.h`, `core/gvt.c` | lecteur C : en-tête, index, recherche d'une tuile, décodage des lignes et des surfaces |
-| `core/mapview.h`, `core/mapview.c` | vue carte sans LVGL : niveau de zoom, tuiles à lire, passage tuile vers pixels, cache de 16 tuiles |
+| `core/mapview.h`, `core/mapview.c` | vue carte sans LVGL : niveau de zoom, tuiles à lire, passage tuile vers pixels, cache compact et cache optionnel des grosses tuiles |
 | `core/polyfill.h`, `core/polyfill.c` | remplissage de surfaces (pair-impair) dans un tampon RGB565 |
 | `core/linedraw.h`, `core/linedraw.c` | segments épais lissés à bouts arrondis dans un tampon RGB565 |
 | `ui/app.c`, `ui/app.h` | image de la carte dans la page trace : `ui_app_set_map`, `ui_app_set_map_theme` |
 | `tests/make_gvt_fixture.py`, `tests/make_gvt_demo.py` | données synthétiques (lignes et surfaces) ; petite ville fictive |
-| `tests/verify_gvt.py`, `tests/test_gvt.c`, `tests/test_mapview.c`, `tests/test_polyfill.c`, `tests/test_linedraw.c`, `tests/test_overpass.py` | tests |
+| `tests/verify_gvt.py`, `tests/test_gvt.c`, `tests/test_mapview.c`, `tests/test_polyfill.c`, `tests/test_linedraw.c` | tests du format, du rendu et des données synthétiques |
 | `ui/map_preview.c`, `ui/build_map_preview.sh` | aperçu de la page trace avec fond de carte, sans GPX personnel |
 | `make gvt-test` | enchaîne tous les tests de la carte |
 
@@ -103,11 +103,14 @@ Dans les deux cas, le hook `ui_hooks.map_cfg_changed` signale chaque changement,
 
 Côté programme hôte (ordinateur ou ESP32-S3) :
 
-1. Fournir une fonction de lecture sur le fichier de la carte, puis `gvt_open` et `gvt_load_index` dans un tampon de `n_tiles` x 16 octets.
-2. Fournir `MAPVIEW_SLOTS` x `MAPVIEW_SLOT_BYTES` octets (16 x 64 Ko = 1 Mo) au cache de tuiles, avec `mapview_init`.
-3. Fournir `UI_MAP_BUF_BYTES` octets (341 Ko) pour l'image de la carte : `ui_app_set_map(&app, &mv, canvas)`. `ui_app_set_map(&app, NULL, NULL)` enlève la carte. Sans carte, la page trace est inchangée.
+1. Fournir une fonction de lecture sur le fichier de la carte, déterminer sa taille (en octets, fichier limité à 4 Go par les offsets GVT1), puis appeler `gvt_open(&g, read, ctx, taille)`. L'ouverture refuse un en-tête incomplet ou un index qui dépasse la taille réelle du fichier. Chaque entrée d'index est contrôlée avant utilisation : clé/zoom/coordonnées cohérents, tuile non vide, données situées après l'index et entièrement contenues dans le fichier.
+2. Pour une petite carte, `gvt_load_index` peut charger l'index en RAM (16 octets par tuile) et accélérer les recherches. Pour une carte nationale, ne pas charger cet index : `gvt_find_entry` et `mapview_get` font la recherche dichotomique dans le fichier, avec un cache LRU fixe de 4 blocs contigus de 512 octets (2 Ko au total). Chaque bloc contient 32 entrees ; les lectures SD sont donc regroupees et les blocs reutilises entre les recherches.
+3. Fournir `MAPVIEW_SLOTS` x `MAPVIEW_SLOT_BYTES` octets (16 x 64 Ko = 1 Mo) au cache courant, avec `mapview_init`.
+4. Facultatif : fournir un second tampon pour les grosses tuiles avec `mapview_set_big_cache(&mv, mem, taille_emplacement, nombre_emplacements)`. Ce cache LRU est séparé du cache compact et peut garder plusieurs grosses tuiles simultanément. Le code accepte jusqu'à `MAPVIEW_BIG_SLOTS_MAX` emplacements ; la mémoire est entièrement fournie par l'appelant. Sans ce second cache, les tuiles dépassant 64 Ko restent refusées.
+5. Fournir `UI_MAP_BUF_BYTES` octets (341 Ko) pour l'image de la carte : `ui_app_set_map(&app, &mv, canvas)`. `ui_app_set_map(&app, NULL, NULL)` enlève la carte. Sans carte, la page trace est inchangée.
 
-Mémoire de travail statique à prévoir en PSRAM : image de la carte 341 Ko, cache de tuiles 1 Mo, environ 88 Ko pour le remplissage des surfaces (`polyfill.c`) et 48 Ko de tampons de décodage dans `ui/app.c`. Soit environ 1,5 Mo sur les 8 Mo.
+
+Mémoire de travail à prévoir en PSRAM : image de la carte 341 Ko, cache compact 1 Mo, environ 88 Ko pour le remplissage des surfaces (`polyfill.c`) et 48 Ko de tampons de décodage dans `ui/app.c`, auxquels s'ajoute le cache optionnel des grosses tuiles selon sa configuration. Le simulateur PC utilise provisoirement 4 emplacements de 256 Ko (1 Mo) pour tester ce second niveau ; ce dimensionnement n'est pas encore retenu pour l'ESP32-S3. Il sera fixé après mesure des tailles aux zooms 11 à 15.
 
 La carte est centrée sur le même point que la trace (le point du parcours le plus proche de la position), avec la même échelle et la même rotation (nord en haut ou trace devant). Elle n'a donc pas besoin de latitude et longitude dans `ui_sample_t`.
 
@@ -122,47 +125,41 @@ LVGL n'est pas utilisé pour les lignes de la carte : sa file de tâches de dess
   - lecteur C, tuiles tronquées, tampon trop petit ;
   - alignement carte/trace (écart maximal 0,05 pixel), zoom, couverture des tuiles pour toutes les rotations, cache ;
   - remplissage et lignes : plus de 4 millions de pixels de remplissage et 12 millions de pixels de lignes comparés à une référence indépendante, aucun écart hors égalités d'arrondi sur une arête ;
-  - requête et découpage Overpass avec un faux serveur local (le vrai serveur n'est pas contacté par ce test).
+  - conversion des fixtures GeoJSON synthétiques par un outil réservé aux tests ; cette cible ne valide pas le lecteur PBF Pyosmium, qui doit être rejoué avec un vrai fichier .osm.pbf.
 - `sh ui/build_map_preview.sh` : rend la page trace avec LVGL 9.2.2 (thèmes sombre et clair, avec et sans la trace), compte les redessins pendant une sortie simulée, et vérifie le réglage du thème (clair par défaut, enregistrement, refus de 8 enregistrements invalides, parcours de l'écran RÉGLAGES jusqu'au retour à l'accueil).
 - `sh sim/build_sim.sh parcours.gpx [sortie.gpx] --carte carte.gvt` : le simulateur affiche la carte sur la page trace (deuxième page). Au démarrage, il indique quelle part du parcours est couverte par la carte (un point tous les 500 m) et avertit si moins de la moitié l'est : sans carte sous le parcours, la page trace n'a qu'un fond uni. Avec `--selftest`, une vérification de plus contrôle que la page trace dessine des routes de la carte, sans erreur de lecture : elle échoue si la carte ne couvre pas le parcours.
 
-## Faire un extrait OpenStreetMap
+## Produire la carte depuis un fichier PBF
 
-### En ligne de commande (recommandé)
+La source officielle de la carte est un fichier OpenStreetMap au format .osm.pbf. Pour la France, télécharger le fichier France depuis Geofabrik (par exemple france-latest.osm.pbf) puis lancer :
 
-```
-python3 tools/overpass_fetch.py --bbox ouest,sud,est,nord --out-dir extrait
-python3 tools/osm_to_gvt.py extrait/*.json carte.gvt
-```
-
-`overpass_fetch.py` interroge l'API Overpass (`https://overpass-api.de/api/interpreter` par défaut, option `--server` pour un autre serveur) par cellules de 10 km (`--cell-km`), une requête à la fois avec 5 secondes de pause, en rejouant la requête après un refus pour trop de requêtes (429) ou un serveur chargé (504). Chaque cellule est écrite dans un fichier ; relancer la commande reprend là où elle s'est arrêtée. Les objets qui touchent deux cellules sont fusionnés par identifiant lors de la conversion. Au-delà de 50 cellules, l'outil demande `--yes` : pour une région entière, un fichier `.osm.pbf` téléchargé d'un seul bloc est plus adapté qu'un grand nombre de requêtes sur un serveur public (ce chemin n'est pas écrit).
-
-La requête demande les lignes **et les surfaces** (forêts, zones urbaines, champs, parcs, roche, eau, y compris en relations). Les téléchargements sont donc nettement plus gros : `--no-areas` ne demande que les lignes et donne un fond uni. `osm_to_gvt.py --no-areas` fait de même à la conversion.
-
-Pour couvrir un parcours, l'outil peut calculer la zone à partir du fichier GPX : `python3 tools/overpass_fetch.py --gpx parcours.gpx --out-dir extrait` (zone des traces agrandie de 3 km de chaque côté, `--margin-km` pour changer ; plusieurs fichiers GPX possibles). Il affiche la boîte calculée et le nombre de cellules.
-
-La boîte se donne autrement en degrés décimaux : ouest, sud, est, nord. Exemple (environ 8 km sur 10 km autour du centre de Grenoble) : `--bbox 5.67,45.14,5.78,45.23`.
-
-Un essai réel de l'outil (sans surfaces, centre de Grenoble) a donné 48 427 objets, 34 Mo de JSON et une carte de 1,07 Mo, la plus grande tuile faisant 18 Ko. Les tests (`tests/test_overpass.py`) utilisent un faux serveur local.
-
-Avec `curl`, une requête isolée s'écrit (la requête est dans un fichier `requete.overpassql`, avec une boîte explicite `(sud,ouest,nord,est)` à la place de `{{bbox}}`, qui n'existe que dans Overpass Turbo) :
-
-```
-curl -o extrait.json --data-urlencode "data@requete.overpassql" https://overpass-api.de/api/interpreter
+```bash
+python3 -m pip install osmium
+python3 tools/osm_pbf_to_gvt.py france-latest.osm.pbf france.gvt
 ```
 
-### Avec Overpass Turbo
+Le convertisseur traite le fichier localement : aucune requête Overpass ni connexion réseau n'est nécessaire pendant la conversion. Il lit les objets OSM avec Pyosmium, découpe les lignes et les surfaces dans les tuiles GVT1 et utilise SQLite comme stockage temporaire pour limiter la mémoire. Les fragments sont d'abord insérés sans index secondaire ; l'index SQLite est créé après l'import du PBF. Lors de l'assemblage, le GVT1 final est écrit directement : aucun fichier temporaire `gvt_blobs_*` ne duplique les données de la carte. L'index GVT1 est réservé au début du fichier puis rempli progressivement.
 
-Le convertisseur lit aussi un GeoJSON exporté depuis Overpass Turbo (overpass-turbo.eu) : cadrer la vue, coller la requête de `overpass_fetch.py` (fonction `build_query`) en remplaçant la boîte par `({{bbox}})`, exécuter, puis Exporter, GeoJSON (avec Safari, le texte s'ouvre dans un nouvel onglet : le copier dans un fichier).
+Options utiles :
 
-### Conseils
+```bash
+python3 tools/osm_pbf_to_gvt.py france-latest.osm.pbf france.gvt --zmin 11 --zmax 15
+python3 tools/osm_pbf_to_gvt.py extrait-regional.osm.pbf isere.gvt
+```
 
-- Commencer par une zone d'environ 10 km de côté, regarder le résultat de la conversion, puis agrandir.
-- Les petits chemins (`service`, `footway`, `steps`, `pedestrian`, qui n'apparaissent qu'au zoom 15) sont les plus nombreux en ville.
-- Le convertisseur charge tous les fichiers en mémoire : prévoir plusieurs fois leur taille en RAM.
-- Une grande forêt de 50 000 points se convertit en une seconde (mesuré sur une forêt synthétique).
-- À la fin de la conversion, le convertisseur donne les tailles par zoom, la plus grande tuile, et prévient si des tuiles dépassent le cache de l'appareil (64 Ko) : elles ne seraient pas affichées.
-- Mention obligatoire pour les données OpenStreetMap : © contributeurs OpenStreetMap, licence ODbL (l'appareil l'affiche déjà sous la carte).
+Les paramètres de simplification sont également disponibles : --tolerance, --area-tolerance, --min-size, --no-areas et --temp-dir. Par défaut, les surfaces sont incluses : forêts, zones urbaines, champs, parcs, roche et eau.
+
+Les noms de villes et villages ne sont pas inclus dans GVT1. Ils sont extraits séparément du même PBF :
+
+```bash
+python3 tools/osm_pbf_to_gvl.py france-latest.osm.pbf france.gvl
+```
+
+Le format GVL1 est actuellement produit, mais son lecteur et le rendu des libellés dans LVGL restent à intégrer.
+
+Pour couvrir un parcours, utiliser le PBF régional ou national qui contient la zone souhaitée. Le simulateur ne télécharge pas les données : il vérifie uniquement si le fichier GVT1 fourni couvre le parcours.
+
+Mention obligatoire pour les données OpenStreetMap : © contributeurs OpenStreetMap, licence ODbL (l'appareil l'affiche déjà sous la carte).
 
 ## Taille pour l'Isère (estimation)
 
@@ -173,8 +170,93 @@ Mesuré sur le centre de Grenoble (boîte 5.67,45.14,5.78,45.23) avec les surfac
 ## Limites connues
 
 - Les surfaces ont été vérifiées automatiquement sur des données synthétiques, et visuellement sur un extrait réel de Grenoble (forêts, zones urbaines, rivière, parcs reconnaissables, pas de trou aux bords de tuiles). Un anneau de relation qui ne se ferme pas (par exemple une forêt coupée par la limite de la zone téléchargée) est ignoré : sur l'extrait de Grenoble, une partie des forêts des pentes peut donc manquer.
-- Le convertisseur charge tout le GeoJSON en mémoire. Pour l'Isère entière, il faudra le découper par zones d'extraction Overpass ou lire un fichier `.osm.pbf` en flux. Ce second cas n'est pas écrit.
+- Le convertisseur PBF utilise Pyosmium et SQLite pour traiter les grands fichiers sans charger toutes les géométries en mémoire. Le temps de conversion et l'espace temporaire disque dépendent de la taille du PBF et des niveaux de zoom.
 - Le rendu n'a été essayé que sur ordinateur. Le temps d'un dessin complet de la carte sur l'ESP32-S3 n'est pas mesuré : sur le PC de développement, un dessin complet de la carte de Grenoble avec surfaces (jusqu'à 7 800 segments) prend 5 à 17 ms.
 - Un cap qui change de moins de 1,5 degré entre deux dessins laisse un décalage de quelques pixels aux bords de l'écran entre la carte et la trace ; la carte est redessinée dès que ce seuil est dépassé.
-- La lecture d'une tuile sur la microSD se fait pendant le dessin : une tuile lente bloque l'affichage. Les tuiles de plus de 64 Ko ne sont pas affichées (compteur `too_big`).
-- La fonction de lecture de la microSD pour la carte Waveshare n'est pas écrite.
+- La lecture d'une tuile sur la microSD se fait pendant le dessin : une tuile lente bloque l'affichage. En mode sans index RAM, chaque recherche dichotomique effectue plusieurs petites lectures dans l'index du fichier ; le lecteur utilise maintenant un cache LRU de 4 blocs de 512 octets (2 Ko), ce qui regroupe les lectures. Sur un index de la taille de la carte nationale (1 065 454 tuiles), une recherche coûte au plus 16 lectures (mesuré avec un index synthétique, `tests/test_gvt_index.c`) ; les contrôles de raccord entre blocs, retirés le 4 décembre 2026, en coûtaient 48. Le cache de 4 blocs ne conserve que la fin du chemin de la dichotomie : une même recherche répétée coûte encore 16 lectures. Le temps réel sur la microSD n'est pas mesuré ; un index creux en PSRAM reste possible si la mesure l'exige. Les tuiles de plus de 64 Ko utilisent le cache optionnel des grosses tuiles ; celles qui dépassent la capacité configurée sont refusées (compteur `too_big`).
+- Le montage et la lecture de la microSD sont écrits (`main/sd_card.c`, `main/main.c` : mode SDMMC 1 bit, GPIO 11 pour l'horloge, 10 pour la commande, 9 pour D0) mais n'ont jamais tourné sur l'appareil. Le brochage doit être confirmé avec le tableau Waveshare de la révision utilisée avant tout flashage. La carte doit être formatée en FAT32, sauf si exFAT est activé dans la configuration ESP-IDF (option documentée comme facultative).
+- Taille du fichier : le lecteur utilise `ftell` et `fseek` avec des `long`. Si `long` fait 32 bits sur l'ESP32-S3 (non vérifié ; afficher `sizeof(long)` au démarrage), la limite pratique est 2 147 483 647 octets, pas 4 Go. `france.gvt` fait 1 701 574 518 octets : à revoir avant d'ajouter le zoom 16 ou d'autres régions.
+
+## Bilan de la carte nationale France, 30 novembre 2026
+
+La génération nationale GVT1 a été réalisée à partir du fichier
+`france-latest.osm.pbf`, avec le convertisseur `tools/osm_pbf_to_gvt.py`.
+
+### Fichier produit
+
+- Fichier final : `france.gvt`
+- Emplacement de travail : `~/Documents/MAP/france.gvt`
+- Taille : 1 701 574 518 octets (environ 1,70 Go)
+- sha256 : `098a4a045db72dca22a9034c98ce5b2b94229c8cb099da9cd268ac85d93ee18a` (après correction de l'emprise, 4 décembre 2026). Avant correction : `ad1a39cea3bc4695fb8cbe9a3974446debb8ac07ec9ead9d56c3a228ecc76d0a`
+- Format : GVT1 version 2, lignes et surfaces
+- Niveaux de zoom : 11 à 15
+- Emprise écrite dans l'en-tête : `[-20.0332, 31.21, 29.91, 58.1845499]`. Cette valeur était fausse : la version du convertisseur qui a produit ce fichier calculait l'emprise sur tous les chemins lus, même non écrits. Le convertisseur corrigé (4 décembre 2026) ne le fait plus. Pour ce fichier, l'en-tête a été corrigé le 4 décembre 2026 avec `python3 tools/inspect_gvt.py france.gvt --patch-bbox` (16 octets, sans régénération) : emprise actuelle `[-5.1525879, 41.3273263, 9.8547363, 51.3168805]`, identique à celle des tuiles du zoom 15 (France métropolitaine, aucune tuile hors de France).
+
+### Résultats de conversion
+
+- 13 901 252 chemins linéaires OSM traités
+- 57 276 615 aires OSM lues (bâtiments inclus)
+- 4 432 485 surfaces classées
+- 60 543 825 fragments indexés
+- 1 065 454 tuiles dans le fichier final
+- Plus grande tuile : 90 865 octets
+
+La base SQLite temporaire utilisée pendant la conversion a été supprimée
+après la génération. Le fichier GVT1 final est autonome.
+
+### Validation sur ordinateur
+
+Le fichier national a été vérifié avec le lecteur C GVT1 et un test
+de validation adapté à la carte nationale, exécuté sur le Mac de Nicolas.
+Niveau de preuve : rejoué, traçabilité incomplète. Ce test adapté n'est pas
+dans le dépôt (`tests/test_gvt.c` est calé sur le jeu synthétique et échoue
+sur un autre fichier, essayé le 4 décembre 2026 sur un mini GVT issu d'un vrai
+PBF). Sa commande, le commit, la durée et la source du PBF n'ont pas été
+consignés. Le sha256 de `france.gvt` et l'état de l'index (ordre strict,
+bornes valides) ont été relevés le 4 décembre 2026 avec
+`python3 tools/inspect_gvt.py france.gvt`.
+
+Résultat du test :
+
+- 1 065 454 tuiles parcourues
+- 37 733 329 lignes décodées
+- 196 804 367 points décodés
+- 22 810 496 surfaces décodées
+- En-tête et index vérifiés
+- Recherche de tuiles par position vérifiée
+- Détection des lectures tronquées vérifiée
+
+Le test s'est terminé avec le résultat `OK carte GVT1`.
+
+Cette validation confirme la structure du fichier et le décodage de ses
+données sur ordinateur. Elle ne constitue pas encore une validation du
+rendu ou des performances sur le matériel ESP32-S3.
+
+### Tuiles dépassant 64 Ko
+
+Six tuiles dépassent la capacité d'un emplacement du cache standard
+de 65 536 octets :
+
+- une tuile au zoom 11 ;
+- cinq tuiles au zoom 12 ;
+- aucune tuile aux zooms 13, 14 et 15.
+
+La plus grande tuile mesure 90 865 octets.
+
+Le lecteur `core/mapview.c` prévoit un cache optionnel pour les grosses
+tuiles, séparé du cache standard. Le dimensionnement final de ce cache
+sur l'ESP32-S3 reste à confirmer lors de l'intégration matérielle.
+
+### État de clôture
+
+La génération de la carte nationale France GVT1 est terminée et l'emprise de
+l'en-tête est corrigée. Reste à consigner : le commit du convertisseur, la
+durée de génération et la date de la source PBF.
+
+Le fichier `france.gvt` est prêt à être copié sur une microSD pour les
+essais ultérieurs.
+
+Les essais de lecture depuis la microSD sur l'appareil, le rendu à
+l'écran et les mesures de performance matérielle sont hors du périmètre
+de la création de la carte nationale et restent à réaliser lors de
+l'intégration du GPS.

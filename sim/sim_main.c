@@ -1,7 +1,7 @@
 /* Simulateur du GPS velo sur ordinateur : l'appareil a gauche (la souris joue le doigt), un tableau de commandes a droite.
  * Usage : gps_sim parcours.gpx [sortie.gpx] [cols.csv] [--carte carte.gvt] [--guidage itineraire.gcr1] [--zoom 2] [--selftest]
  *   parcours.gpx : le parcours prevu. sortie.gpx : la sortie rejouee (par defaut le meme fichier). cols.csv : base de cols.
- *   carte.gvt : fond de carte vectoriel sous la trace (docs/carte.md ; tools/osm_to_gvt.py le produit).
+ *   carte.gvt : fond de carte vectoriel sous la trace (docs/carte.md ; tools/osm_pbf_to_gvt.py le produit).
  *   itineraire.gcr1 : guidage OSM, fleches de virage (docs/GUIDAGE_OSM.md ; tools/route_to_gcr1.py le produit). Sans lui, pas de fleche. */
 #include <SDL.h>
 #include <math.h>
@@ -13,6 +13,7 @@
 #include "cols.h"
 #include "mapview.h"
 #include "sim_engine.h"
+#include "splash.h"
 
 #define PANEL_X 328
 #define PANEL_W 232
@@ -30,6 +31,7 @@ static char pool[400000];
 static cols_db_t db;
 static sim_t sim;
 static ui_app_t app;
+static ui_splash_t splash;
 static int zoom = 1;
 
 enum { CMD_PLAY, CMD_RESTART, CMD_X1, CMD_X10, CMD_X60, CMD_X300, CMD_PREV, CMD_NEXT, CMD_M5, CMD_P5,
@@ -217,8 +219,9 @@ static void frame(double forced_dt)
     last_ms = now;
     if (forced_dt >= 0.0) dt = forced_dt;
     if (dt > 0.25) dt = 0.25;
+    if (!ui_splash_done(&splash)) dt = 0.0;   /* la sortie commence apres l'ecran de demarrage */
     sim_advance(&sim, dt);
-    if (g_force || (sim.idx != last_idx && now - last_upd_ms >= 200)) {
+    if (ui_splash_done(&splash) && (g_force || (sim.idx != last_idx && now - last_upd_ms >= 200))) {
         push_sample();
         last_idx = sim.idx; last_upd_ms = now; g_force = 0;
     }
@@ -340,6 +343,7 @@ static int map_read(void *ctx, uint32_t off, void *dst, uint32_t len)
 int main(int argc, char **argv)
 {
     static uint8_t map_cache[MAPVIEW_SLOTS * MAPVIEW_SLOT_BYTES];
+    static uint8_t map_big_cache[4 * 256u * 1024u]; /* simulateur PC : 4 grosses tuiles de 256 Ko */
     static uint16_t map_canvas[UI_MAP_W * UI_MAP_H];
     static gvt_t map_gvt;
     static mapview_t map_view;
@@ -413,14 +417,16 @@ int main(int argc, char **argv)
     ui_hooks.config_changed = h_cfg; ui_hooks.alerts_changed = h_acfg; ui_hooks.map_cfg_changed = h_mcfg;
     if (mapfile) {
         FILE *mf = fopen(mapfile, "rb");
-        gvt_entry_t *index = NULL;
         if (!mf) { perror(mapfile); return 1; }
-        if (gvt_open(&map_gvt, map_read, mf) != 0) { fprintf(stderr, "Carte illisible (pas un GVT1) : %s\n", mapfile); return 1; }
-        index = malloc((size_t)map_gvt.n_tiles * sizeof *index);
-        if (!index || gvt_load_index(&map_gvt, index, map_gvt.n_tiles) != 0) { fprintf(stderr, "Index de carte invalide : %s\n", mapfile); return 1; }
+        if (fseek(mf, 0, SEEK_END) != 0 || ftell(mf) < 0 || (uint64_t)ftell(mf) > UINT32_MAX || gvt_open(&map_gvt, map_read, mf, (uint32_t)ftell(mf)) != 0) { fprintf(stderr, "Carte illisible (pas un GVT1) : %s\n", mapfile); return 1; }
         mapview_init(&map_view, &map_gvt, map_cache);
+        if (mapview_set_big_cache(&map_view, map_big_cache, 256u * 1024u, 4) != 0) {
+            fprintf(stderr, "Configuration du cache des grosses tuiles impossible.\n");
+            return 1;
+        }
         ui_app_set_map(&app, &map_view, map_canvas);
         printf("Carte : %u tuiles, zooms %u a %u\n", (unsigned)map_gvt.n_tiles, map_gvt.zmin, map_gvt.zmax);
+        printf("Cache grandes tuiles simulateur : 4 x 256 Ko (configuration PC de test)\n");
         {   /* la carte couvre-t-elle le parcours ? (un point tous les 500 m, tuiles du zoom 13) */
             int z = 13, total = 0, covered = 0, stride;
             if (z < map_gvt.zmin) z = map_gvt.zmin;
@@ -433,18 +439,18 @@ int main(int argc, char **argv)
                 route_unproject(&route, route.x[i], route.y[i], &lat, &lon);
                 gvt_tile_of(z, lat, lon, &tx, &ty, NULL, NULL);
                 total++;
-                if (gvt_find(&map_gvt, z, tx, ty)) covered++;
+                { gvt_entry_t entry; if (gvt_find_entry(&map_gvt, z, tx, ty, &entry) == 1) covered++; }
             }
             printf("Carte : %d %% du parcours est couvert par la carte\n", total ? 100 * covered / total : 0);
             if (total && covered * 2 < total)
                 fprintf(stderr, "ATTENTION : la carte ne couvre pas (ou peu) ce parcours : la page trace n'aura qu'un fond uni.\n"
-                                "Telecharger la zone du parcours : python3 tools/overpass_fetch.py --gpx %s --out-dir extrait\n"
-                                "puis : python3 tools/osm_to_gvt.py extrait/*.json carte.gvt\n", course);
+                                "Generer la carte depuis un fichier OSM PBF avec tools/osm_pbf_to_gvt.py.\n");
         }
     }
     build_panel();
     last_ms = SDL_GetTicks();
     g_force = 1;
     if (self) { int rc = selftest(); sim_free(&sim); return rc; }
+    ui_splash_show(&splash, app.home, UI_SPLASH_DEFAULT_MS);
     for (;;) { frame(-1.0); SDL_Delay(5); }
 }
