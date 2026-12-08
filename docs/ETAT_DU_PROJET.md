@@ -2,7 +2,7 @@
 
 Statut : brouillon. Référence : commit `ea7a114` de `main` (19 novembre 2026). L'analyse du code porte sur `1280ca9` ; les commits de `main` jusqu'à `44f51bc` ne modifient que de la documentation, le `.gitignore` et la suppression du `Modelfile`. La PR #6 (`65ad3c0`) modifie aussi `sim/sim_engine.c`, le `Makefile` et `tests/test_cols.c`.
 
-Dernière mise à jour : 8 décembre 2026, fusion de `feat/ble-make-test` préparée dans la branche `integration/ble`, à partir de `main` (`8e04e2c`), pas encore fusionnée dans `main`. Les rejeux datés restent consignés dans les compléments ci-dessous.
+Dernière mise à jour : 8 décembre 2026, fusion de `feat/ble-make-test` dans `main` par la PR #10 (`bd6e04b`). Les rejeux datés restent consignés dans les compléments ci-dessous.
 
 Dernière vérification historique : 19 novembre 2026, par Claude, en lisant GitHub (commits, branches, `.gitignore`, `Makefile`, listes de fichiers). Aucun test n'avait alors été rejoué.
 
@@ -14,7 +14,7 @@ Complément du 22 novembre 2026 : PR #6 fusionnée (`main` à `65ad3c0`). `make 
 
 Complément du 25 novembre 2026 : `make test` et `make ble-test` rejoués dans GitHub Codespaces sur le commit `c403a8cf9770c943f5863a6321525d811db6f2bc`. Tous les tests affichés ont réussi, après installation de `garmin-fit-sdk` et `fitdecode`. Le décodage BLE couvre notamment les mesures de fréquence cardiaque, le contact et les intervalles RR, les données CSC, la cadence, la vitesse et la puissance, ainsi que les entrées invalides et les débordements. Les tests FIT ont été validés par le SDK Garmin et `fitdecode`, avec CRC vérifié et aucune erreur de décodage. Voir le détail dans `docs/TESTS.md`. Versions exactes des outils de cet environnement non consignées. Aucun essai sur la carte Waveshare.
 
-Complément du 8 décembre 2026 : fusion de `feat/ble-make-test` préparée dans la branche `integration/ble`, à partir de `main` (`8e04e2c`), pas encore fusionnée dans `main`. Un seul conflit, sur la ligne `.PHONY` du `Makefile`, résolu en conservant les cibles de `main` et en ajoutant `ble-test`. Rejeu dans GitHub Codespaces : `make ble-test` (TOUT OK), `make test`, `make gvt-test` et `make map-test` (code retour 0). Commit de fusion à consigner après le commit. Aucun essai sur la carte Waveshare.
+Complément du 8 décembre 2026 : fusion de `feat/ble-make-test` dans `main` par la PR #10 (`bd6e04b`). Un seul conflit, sur la ligne `.PHONY` du `Makefile`, résolu en conservant les cibles de `main` et en ajoutant `ble-test`. Rejeu dans GitHub Codespaces : `make ble-test` (TOUT OK), `make test`, `make gvt-test` et `make map-test` (code retour 0). Commit `450b3e0`, fusionné par la PR #10 (`bd6e04b`). Rejeu sur `main` à `bd6e04b` dans GitHub Codespaces le 8 décembre 2026 : `make ble-test` (TOUT OK), `make test`, `make gvt-test` et `make map-test` (code retour 0). Aucun essai sur la carte Waveshare.
 
 ## Niveaux de preuve
 

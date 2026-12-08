@@ -1,6 +1,6 @@
 # Bugs et défauts connus
 
-Statut : brouillon. Dernière mise à jour : 8 décembre 2026, fusion de `feat/ble-make-test` préparée dans la branche `integration/ble`, à partir de `main` (`8e04e2c`).
+Statut : brouillon. Dernière mise à jour : 8 décembre 2026, fusion de `feat/ble-make-test` dans `main` par la PR #10 (`bd6e04b`).
 
 Colonne "Reproduit" : **oui** si une commande et sa sortie le prouvent, **non** si le défaut est seulement consigné. Les défauts de structure (`ui/app.c` monolithique, deux `lv_conf.h`, code probablement orphelin) restent dans `docs/ETAT_DU_PROJET.md`, section "Problèmes connus".
 
@@ -26,7 +26,7 @@ Colonne "Reproduit" : **oui** si une commande et sa sortie le prouvent, **non** 
 | B07 | `.gitignore` ne couvrait pas `__pycache__`, l'historique aider (`.aider*`) ni le clone local de LVGL (`sim/lvgl/`) | Commit `02def03`. Constaté avec `git status` après `make gvt-test` (20 novembre 2026) et sur le Mac de Nicolas (21 novembre 2026). Sur le Mac, `git status --short` est vide après `make test` (22 novembre 2026) |
 | B08 | Les tests étaient calés sur la sortie de référence : sur une autre sortie, `test_sim` échouait cinq fois et `test_cols` attendait sept noms propres à cette sortie | Commit `6329ee4` (jeu fictif). Échecs constatés sur le Mac de Nicolas le 21 novembre 2026, cause lue dans `tests/test_sim.c` |
 | B09 | « Montée précédente » du simulateur restait bloquée sur la même montée après quelques « montée suivante » | Commit `e5263a7`. Reproduit avec un programme de contrôle jetable (position figée à 25 907 m), rejoué après correction (43 940, 25 907, 16 946, 2 925, 0 m), par `test_sim` dans le bac à sable (21 novembre 2026) et sur le Mac (22 novembre 2026). Fusionné par la PR #6 (`65ad3c0`) |
-| B04 | Le test BLE n'était pas branché dans le Makefile | Cible `make ble-test`, incluse dans `make test` : branche `feat/ble-make-test`, fusion préparée dans `integration/ble` le 8 décembre 2026, pas encore fusionnée dans `main`. Rejoué dans GitHub Codespaces (25 novembre 2026 sur `c403a8cf`, 8 décembre 2026 sur `integration/ble` : `make ble-test` TOUT OK, `make test` code retour 0) |
+| B04 | Le test BLE n'était pas branché dans le Makefile | Cible `make ble-test`, incluse dans `make test`. Commit `450b3e0`, fusionné par la PR #10 (`bd6e04b`). Rejoué dans GitHub Codespaces (25 novembre 2026 sur `c403a8cf`, 8 décembre 2026 sur `integration/ble` : `make ble-test` TOUT OK, `make test` code retour 0) |
 
 ## Règle d'entretien
 
