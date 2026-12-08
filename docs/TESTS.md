@@ -1,6 +1,6 @@
 # Tests
 
-Statut : brouillon. Dernière mise à jour : 8 décembre 2026, fusion de `feat/ble-make-test` préparée dans la branche `integration/ble`, à partir de `main` (`8e04e2c`), pas encore fusionnée dans `main`.
+Statut : brouillon. Dernière mise à jour : 8 décembre 2026, fusion de `feat/ble-make-test` dans `main` par la PR #10 (`bd6e04b`).
 
 Ce document explique comment lancer les tests et consigne chaque rejeu avec sa date, son commit et son environnement (règle de `CLAUDE.md`). Le niveau de preuve de chaque fonctionnalité est dans `docs/ETAT_DU_PROJET.md`.
 

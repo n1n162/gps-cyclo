@@ -113,7 +113,7 @@ Format : une décision par entrée, jamais réécrite. Pour changer d'avis, ajou
 | Sujet | Options | Éléments à réunir |
 |---|---|---|
 | Avenir de GVM1 | Archiver sous tag puis retirer, ou conserver | Seul appelant : `tests/test_map_data.c` (vérifié dans l'index) |
-| Décodeur BLE (`core/ble_decode`) | Brancher son test dans une cible Make et l'intégrer à l'application, ou archiver | Le test est branché par `make ble-test` dans `integration/ble` (8 décembre 2026), pas encore fusionné dans `main`. Le décodeur reste non intégré à l'application ; l'intégration ou l'archivage reste à décider |
+| Décodeur BLE (`core/ble_decode`) | Brancher son test dans une cible Make et l'intégrer à l'application, ou archiver | Le test est branché (`make ble-test`) par la PR #10 (`bd6e04b`, 8 décembre 2026). Le décodeur reste non intégré à l'application ; l'intégration ou l'archivage reste à décider |
 | Structure de `ui/app.c` | Découper en plusieurs fichiers | Mesure de la taille réelle |
 | Index creux en PSRAM pour la recherche de tuiles | Une clé tous les 32 enregistrements (environ 266 Ko), ou garder la recherche dichotomique sur la microSD | Temps réel d'une recherche et d'un dessin complet sur l'appareil (16 lectures par recherche mesurées sur un index synthétique) |
 | Branche `ecran-demarrage` | Fusionner, continuer ou archiver sous tag | 1 commit (`b7df9ff`, 15 novembre), 3 fichiers ajoutés (`ui/splash.c`, `ui/splash.h`, `tools/splash_to_c.py`), aucun fichier modifié, non branché dans le Makefile ni dans `ui/app.c`. Fusion sans conflit attendue |

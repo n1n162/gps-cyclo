@@ -20,7 +20,7 @@ Critère de fin : un clone neuf compile et passe `make test-all` sans fichier pe
 ## Phase 1. Corriger et consolider sur PC
 
 - Réparer la recherche des cols avec le nouveau `gps.csv` (id OpenStreetMap).
-- Brancher le test BLE dans une cible Make : fait dans `integration/ble` (`make ble-test`, inclus dans `make test`), pas encore fusionné dans `main`.
+- Brancher le test BLE dans une cible Make : fait par la PR #10 (`bd6e04b`) : `make ble-test`, inclus dans `make test`.
 - Décider du sort de GVM1 et du décodeur BLE, tous deux appelés seulement par leurs tests.
 - Intégrer l'écran de démarrage au simulateur et à l'interface.
 - Mettre en place une intégration continue minimale.
