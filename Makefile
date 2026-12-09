@@ -1,4 +1,4 @@
-# Tests sur ordinateur du code commun (montees, GPX, positionnement, FIT, noms de cols).
+# Tests sur ordinateur du code commun (montees, GPX, positionnement, FIT, noms de cols, BLE).
 # make test s'appuie sur un jeu fictif genere par tests/make_synthetique.py : aucun fichier personnel n'est necessaire.
 # Les cibles ui et nommage utilisent encore tests/data/sortie.gpx (non publie, voir README).
 CC ?= gcc
@@ -7,7 +7,7 @@ BUILD = build
 DATA = tests/data
 SYN = tests/data/synthetique
 
-.PHONY: all test ui sim nommage map-test gvt-test pbf-writer-test cols-format-test splash-test gcr1-test clean
+.PHONY: all test ui sim nommage map-test gvt-test pbf-writer-test cols-format-test ble-test splash-test gcr1-test clean
 all: test
 
 $(BUILD):
@@ -32,6 +32,12 @@ $(BUILD)/test_cols_format: tests/test_cols_format.c core/cols.c core/cols.h core
 
 cols-format-test: $(BUILD)/test_cols_format
 	$(BUILD)/test_cols_format
+
+$(BUILD)/test_ble: tests/test_ble.c core/ble_decode.c core/ble_decode.h | $(BUILD)
+	$(CC) $(CFLAGS) tests/test_ble.c core/ble_decode.c -lm -o $@
+
+ble-test: $(BUILD)/test_ble
+	$(BUILD)/test_ble
 
 $(BUILD)/test_osm_guidance: tests/test_osm_guidance.c core/osm_guidance.c core/osm_guidance.h | $(BUILD)
 	$(CC) $(CFLAGS) tests/test_osm_guidance.c core/osm_guidance.c -lm -o $@
@@ -124,7 +130,7 @@ $(SYN)/synthetique.gpx $(SYN)/cols.csv: tests/make_synthetique.py
 $(SYN)/replay.csv $(SYN)/replay2.csv: $(SYN)/synthetique.gpx tests/make_replay.py
 	cd $(SYN) && python3 ../../make_replay.py synthetique.gpx
 
-test: cols-format-test gcr1-test $(BUILD)/test_sim $(BUILD)/test_alerts $(BUILD)/test_guidance $(BUILD)/test_climb $(BUILD)/test_cols $(BUILD)/test_route $(BUILD)/test_fit $(SYN)/replay.csv $(SYN)/replay2.csv $(SYN)/cols.csv $(BUILD)/gcr1/sim100.gcr1 $(BUILD)/gcr1/sim_over.gcr1
+test: ble-test cols-format-test gcr1-test $(BUILD)/test_sim $(BUILD)/test_alerts $(BUILD)/test_guidance $(BUILD)/test_climb $(BUILD)/test_cols $(BUILD)/test_route $(BUILD)/test_fit $(SYN)/replay.csv $(SYN)/replay2.csv $(SYN)/cols.csv $(BUILD)/gcr1/sim100.gcr1 $(BUILD)/gcr1/sim_over.gcr1
 	$(BUILD)/test_alerts
 	$(BUILD)/test_guidance
 	cd $(SYN) && ../../../$(BUILD)/test_sim synthetique.gpx ../../../$(BUILD)/gcr1/sim100.gcr1 ../../../$(BUILD)/gcr1/sim_over.gcr1

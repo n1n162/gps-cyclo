@@ -1,6 +1,6 @@
 # Tests
 
-Statut : brouillon. Dernière mise à jour : 22 novembre 2026, `main` à `65ad3c0`.
+Statut : brouillon. Dernière mise à jour : 8 décembre 2026, fusion de `feat/ble-make-test` dans `main` par la PR #10 (`bd6e04b`).
 
 Ce document explique comment lancer les tests et consigne chaque rejeu avec sa date, son commit et son environnement (règle de `CLAUDE.md`). Le niveau de preuve de chaque fonctionnalité est dans `docs/ETAT_DU_PROJET.md`.
 
@@ -8,7 +8,8 @@ Ce document explique comment lancer les tests et consigne chaque rejeu avec sa d
 
 | Commande | Ce qu'elle lance | Fichiers personnels requis |
 |---|---|---|
-| `make test` | Alertes, guidage, format de `gps.csv`, moteur du simulateur, montées, noms de cols, trace, FIT, puis `verify_fit.py`, sur un jeu fictif généré | aucun (python3, `garmin-fit-sdk` et `fitdecode` requis, sinon arrêt à `verify_fit.py`, voir B12) |
+| `make test` | Alertes, guidage, décodage BLE, format de `gps.csv`, moteur du simulateur, montées, noms de cols, trace, FIT, puis `verify_fit.py`, sur un jeu fictif généré | aucun (python3, `garmin-fit-sdk` et `fitdecode` requis, sinon arrêt à `verify_fit.py`, voir B12) |
+| `make ble-test` | Décodage des trames BLE : fréquence cardiaque, contact, intervalles RR, CSC (cadence et vitesse) et puissance | aucun |
 | `make gcr1-test` | Lecteur C GCR1 (tampon et fichier produit par le script), conversion route vers GCR1, GPX vers OSM | aucun (inclus dans `make test`) |
 | `make cols-format-test` | Lecture du format de `gps.csv` | aucun |
 | `make gvt-test` | Carte GVT1 (format, lecture, vue, remplissage, tracé de lignes) et conversion de fixtures GeoJSON synthétiques ; ne teste pas le convertisseur PBF | aucun |
@@ -43,6 +44,7 @@ Pourquoi ce jeu : les anciens tests s'appuyaient sur la sortie personnelle de r�
 |---|---|---|---|
 | `test_alerts.c` | `core/alerts` | `make test` | aucune |
 | `test_guidance.c` | `core/guidance` | `make test` | aucune |
+| `test_ble.c` | `core/ble_decode` | `make ble-test`, `make test` | aucune |
 | `test_cols_format.c` | `core/cols` (format de `gps.csv`) | `make test`, `make cols-format-test` | aucune |
 | `test_climb.c` | `core/climb`, `core/route` | `make test` | jeu fictif |
 | `test_cols.c` | `core/cols` (grammaire, nommage) | `make test` | jeu fictif (`synthetique.gpx`, `cols.csv`) |
@@ -56,7 +58,6 @@ Pourquoi ce jeu : les anciens tests s'appuyaient sur la sortie personnelle de r�
 | `test_fit.c`, `verify_fit.py` | `core/fit` | `make test` | jeu fictif (`replay2.csv`, le test écrit `ride*.fit`) |
 | `test_gvt.c`, `test_mapview.c`, `test_polyfill.c`, `test_linedraw.c`, `verify_gvt.py` | Carte GVT1, rendu, verification sur donnees synthetiques | `make gvt-test` | données synthétiques de `make_gvt_fixture.py` |
 | `test_map_data.c` | `core/map_data` (GVM1) | `make map-test` | `fixture_overpass.geojson` |
-| `test_ble.c` | `core/ble_decode` | aucune cible Make | aucune |
 | `name_real.c` | Nommage avec la vraie base | `make nommage` | `sortie.gpx`, `gps.csv` personnels |
 
 Scripts de préparation : `make_synthetique.py` (jeu fictif), `make_replay.py` (génère `replay.csv` et `replay2.csv` depuis un GPX) et `make_gvt_fixture.py` (données de carte synthétiques). `make_gvt_demo.py` n'est référencé par aucune règle du Makefile.
@@ -64,6 +65,27 @@ Scripts de préparation : `make_synthetique.py` (jeu fictif), `make_replay.py` (
 `test_route` et `test_fit` n'ont aucune assertion en C : `test_route` affiche des mesures, `test_fit` écrit les fichiers que `verify_fit.py` vérifie. `test_climb` exige seulement au moins une montée.
 
 ## Résultats consignés
+
+### `make test` et `make ble-test` dans GitHub Codespaces, 25 novembre 2026
+
+- Environnement : GitHub Codespaces sous Linux. Les versions exactes de l'OS, de gcc, de Python et de Make n'ont pas été relevées.
+- Commit testé : `c403a8cf9770c943f5863a6321525d811db6f2bc` (branche `feat/ble-make-test`).
+- Dépendances Python : `garmin-fit-sdk` et `fitdecode` installés pendant la session afin que la vérification FIT puisse s'exécuter.
+- Résultat : tous les tests affichés par `make test` et `make ble-test` ont réussi.
+
+| Test | Résultat |
+|---|---|
+| Décodage BLE (`test_ble`) | Tous les cas annoncés OK : fréquence cardiaque sur mesures uint8/uint16, contact, intervalles RR, CSC, puissance, cadence, vitesse, débordements et entrées invalides |
+| Format de `gps.csv` | `test_cols_format` réussi |
+| Alertes | `test_alerts` : tous les tests réussis |
+| Guidage | `test_guidance` réussi |
+| Moteur du simulateur | `test_sim` réussi |
+| Montées | `test_climb` et `test_cols` réussis |
+| Trace et positionnement | `test_route` exécuté : erreur moyenne 3,0 m, 95 % des erreurs sous 7,3 m, maximum 11,2 m |
+| Reprise GPS et hors parcours | Récupération après perte du signal réussie ; décalage de 120 m détecté et traité comme hors parcours |
+| FIT complet et récupéré | Vérifiés par le SDK Garmin et `fitdecode`, CRC vérifié, aucune erreur de décodage |
+
+Ce rejeu valide le décodage logiciel des trames BLE standard, pas la réception BLE réelle ni l'intégration à l'interface ou à la carte ESP32-S3. Les cibles `make gvt-test`, `make map-test`, `make ui`, `make sim` et `make nommage` ne sont pas couvertes par ce rejeu.
 
 ### `make test` complet sur le jeu fictif, bac à sable Linux, 21 novembre 2026
 
@@ -127,7 +149,7 @@ Cause des 5 échecs, lue dans `tests/test_sim.c` (lignes 29 à 59) : le test exi
 |---|---|---|
 | Carte GVT1, rendu et ancienne conversion GeoJSON/Overpass (historique) | `make gvt-test` | Réussi (code retour 0), cinq verdicts de synthèse OK |
 | Ancien format GVM1 | `make map-test` | Réussi (code retour 0) |
-| Décodage BLE | Compilation à la main : `gcc -O2 -Wall -Wextra -Icore tests/test_ble.c core/ble_decode.c -lm` | Réussi, 35 lignes OK. Aucune règle du Makefile ne lance ce test |
+| Décodage BLE | Compilation à la main : `gcc -O2 -Wall -Wextra -Icore tests/test_ble.c core/ble_decode.c -lm` | Réussi, 35 lignes OK. À cette date, aucune règle du Makefile ne lançait ce test |
 | Nommage réel, interface, simulateur | `make nommage`, `make ui`, `make sim` | **Non lancés** : fichiers personnels, téléchargement de LVGL, SDL2 et accord de Nicolas requis |
 
 ### Branche `carte-france`, rejeu du 4 décembre 2026 (dernier commit de code « main : message de taille GVT1 plus exact », bac à sable Linux, gcc 13.3.0, Python 3.12.3, Pyosmium 4.3.2)
@@ -270,6 +292,6 @@ Une ligne par rejeu : date, commit complet, machine ou bac à sable, versions du
 1. Les tests étaient calés sur la sortie de référence : sur la sortie de Nicolas, `test_sim` échouait cinq fois et `test_cols` exigeait un fichier absent. Corrigé par le jeu fictif (`docs/BUGS_CONNUS.md`, B03 et B08), rejoué sur le Mac le 22 novembre 2026.
 2. « Montée précédente » restait bloquée : `sim_seek_pos` se place sur le premier point à la distance demandée, jusqu'à un pas plus loin (5 à 7 m ici), et `sim_next_climb` ne tolérait que 1 m. Constaté avec un programme de contrôle jetable : la position restait à 25 907 m à chaque appui. Après correction : 43 940 m, 25 907 m, 16 946 m, 2 925 m puis 0 m. Défaut du code, présent avec n'importe quel GPX (B09, commit `e5263a7`). Test de non-régression : `test_sim` sur le Mac et sur Linux.
 3. `test_cols` plantait quand ses fichiers manquaient. Il affiche maintenant un message et rend le code 1 (B02).
-4. `test_ble` réussit quand on le compile à la main, mais aucune règle du Makefile ne le lance (B04).
+4. Le rejeu manuel de `test_ble` du 20 novembre réussissait, mais aucune règle du Makefile ne le lançait à cette date (B04). Depuis, une cible `make ble-test` le compile et le lance, et `make test` l'inclut.
 5. `make test` s'arrête sur une trace Python brute quand `garmin-fit-sdk` ou `fitdecode` manque. Reproduit sur le Mac le 22 novembre 2026 (B12).
 6. Le fichier FIT récupéré affiche un D+ de 792 m contre 794 m attendus, sans que le script échoue (voir les observations ci-dessus).

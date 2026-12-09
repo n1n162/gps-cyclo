@@ -21,7 +21,7 @@ Le code métier est écrit en C portable dans `core/`, sans dépendance, pour to
 | `core/mapview` | Vue carte : tuiles, cache, orientation |
 | `core/polyfill`, `core/linedraw` | Remplissage de polygones et tracé de lignes en RGB565 |
 | `core/map_data` | Ancien format de carte GVM1 |
-| `core/ble_decode` | Décodage des mesures BLE (fréquence cardiaque, cadence, puissance) |
+| `core/ble_decode` | Décodage des mesures BLE : fréquence cardiaque, cadence, vitesse et puissance |
 | `ui/` | Application LVGL 9, portrait 320 x 480, polices avec accents, aperçu PC |
 | `sim/` | Simulateur SDL2 avec tableau de commandes et autotest par clics |
 | `tools/` | Conversion OpenStreetMap, base de cols, export Strava |
@@ -36,7 +36,7 @@ Le code métier est écrit en C portable dans `core/`, sans dépendance, pour to
 | Chaîne GVT1 : `core/gvt` est appelé par `core/mapview`, lui-même appelé par `ui/app.c` (`map_render`), `ui/map_preview.c`, `sim/sim_main.c` et `tests/test_mapview.c`. | Index, commit `1280ca9` |
 | `ui/app.c` appelle `core/guidance`, `core/alerts`, `core/climb`, `core/mapview`, `core/polyfill` et `core/linedraw`. | Index, commit `1280ca9` |
 
-Les deux premiers constats indiquent que le décodeur BLE et l'ancien format GVM1 ne sont pas intégrés à l'application. Ce sont des briques prêtes ou des restes, selon la décision à prendre (voir `docs/DECISIONS.md`).
+Les deux premiers constats indiquent que le décodeur BLE et l'ancien format GVM1 ne sont pas intégrés à l'application. Ce sont des briques prêtes ou des restes, selon la décision à prendre (voir `docs/DECISIONS.md`). Le décodeur BLE est couvert par des tests automatisés, mais n'est pas encore relié à l'interface ni au matériel.
 
 ## Organisation de `ui/app.c`
 
@@ -86,7 +86,8 @@ Ce découpage sert de base à la réorganisation prévue dans `docs/ROADMAP.md`.
 
 | Cible | Action | Prérequis |
 |---|---|---|
-| `make test` | alertes, guidage, simulation, montées, noms, trace, FIT, puis `verify_fit.py` | gcc, make, python3, `garmin-fit-sdk`, `fitdecode`. Aucun fichier personnel : jeu fictif généré par `tests/make_synthetique.py` |
+| `make test` | alertes, guidage, décodage BLE, simulation, montées, noms, trace, FIT, puis `verify_fit.py` | gcc, make, python3, `garmin-fit-sdk`, `fitdecode`. Aucun fichier personnel : jeu fictif généré par `tests/make_synthetique.py` |
+| `make ble-test` | compile et lance `tests/test_ble.c` avec `core/ble_decode.c` | gcc, make |
 | `make cols-format-test` | format des noms de cols | inclus dans `make test` |
 | `make gcr1-test` | lecture C GCR1, conversion route, map-matching GPX/OSM | inclus dans `make test` |
 | `make nommage` | noms avec vraie base | `tests/data/gps.csv` et `tests/data/sortie.gpx` |

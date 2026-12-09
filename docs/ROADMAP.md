@@ -20,7 +20,7 @@ Critère de fin : un clone neuf compile et passe `make test-all` sans fichier pe
 ## Phase 1. Corriger et consolider sur PC
 
 - Réparer la recherche des cols avec le nouveau `gps.csv` (id OpenStreetMap).
-- Brancher le test BLE dans une cible Make.
+- Brancher le test BLE dans une cible Make : fait par la PR #10 (`bd6e04b`) : `make ble-test`, inclus dans `make test`.
 - Décider du sort de GVM1 et du décodeur BLE, tous deux appelés seulement par leurs tests.
 - Intégrer l'écran de démarrage au simulateur et à l'interface.
 - Intégration continue minimale : workflow GitHub Actions présent (`.github/workflows/build.yml`, lance `make test`) depuis la branche `feat/true-guidance`. Reste à vérifier le résultat des exécutions et à épingler l'image et la version de Python.
