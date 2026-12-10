@@ -10,12 +10,13 @@ Ce document explique comment lancer les tests et consigne chaque rejeu avec sa d
 |---|---|---|
 | `make test` | Alertes, guidage, décodage BLE, format de `gps.csv`, moteur du simulateur, montées, noms de cols, trace, FIT, puis `verify_fit.py`, sur un jeu fictif généré | aucun (python3, `garmin-fit-sdk` et `fitdecode` requis, sinon arrêt à `verify_fit.py`, voir B12) |
 | `make ble-test` | Décodage des trames BLE : fréquence cardiaque, contact, intervalles RR, CSC (cadence et vitesse) et puissance | aucun |
+| `make gcr1-test` | Lecteur C GCR1 (tampon et fichier produit par le script), conversion route vers GCR1, GPX vers OSM | aucun (inclus dans `make test`) |
 | `make cols-format-test` | Lecture du format de `gps.csv` | aucun |
 | `make gvt-test` | Carte GVT1 (format, lecture, vue, remplissage, tracé de lignes) et conversion de fixtures GeoJSON synthétiques ; ne teste pas le convertisseur PBF | aucun |
 | `make map-test` | Ancien format de carte GVM1 | aucun (`tests/data/fixture_overpass.geojson` est versionné) |
 | `make nommage` | Nommage des montées avec une vraie base de cols | `tests/data/sortie.gpx` et `tests/data/gps.csv` |
-| `make ui` | Six scénarios d'aperçu de l'interface, télécharge LVGL 9.2.2 | `tests/data/replay2.csv`, généré depuis `tests/data/sortie.gpx` |
-| `make sim GPX=...` | Simulateur interactif, SDL2 requis | un GPX avec heures (voir `docs/simulateur.md`) |
+| `make ui` | Six scénarios d'aperçu de l'interface, télécharge LVGL 9.2.2 ; charge `tests/data/guidage.gcr1` s'il existe (flèches de virage) | `tests/data/replay2.csv`, généré depuis `tests/data/sortie.gpx` |
+| `make sim GPX=... [GCR1=...]` | Simulateur interactif, SDL2 requis | un GPX avec heures (voir `docs/simulateur.md`) |
 | `make clean` | Supprime `build/`, `tests/data/ride*.fit`, `tests/data/replay*.csv` et `tests/data/synthetique/` | |
 
 `make ui` et `make sim` téléchargent des dépendances ou ouvrent une fenêtre : ne les lancer qu'avec l'accord de Nicolas (`CLAUDE.md`).
@@ -49,6 +50,11 @@ Pourquoi ce jeu : les anciens tests s'appuyaient sur la sortie personnelle de r�
 | `test_cols.c` | `core/cols` (grammaire, nommage) | `make test` | jeu fictif (`synthetique.gpx`, `cols.csv`) |
 | `test_route.c` | `core/route`, `core/matcher` | `make test` | jeu fictif (`replay.csv`) |
 | `test_sim.c` | `sim/sim_engine` | `make test` | jeu fictif |
+| `test_osm_guidance.c` | `core/osm_guidance` sur un tampon fabriqué à la main (dont `osm_guidance_next_turn`) | `make test`, `make gcr1-test` | aucune |
+| `test_osm_guidance_file.c`, `make_gcr1_fixture.py` | `core/osm_guidance` sur un fichier produit par `route_to_gcr1.py` | `make test`, `make gcr1-test` | fichier GCR1 généré |
+| `test_route_to_gcr1.py`, `test_gpx_to_osm_route.py` | `tools/route_to_gcr1.py`, `tools/gpx_to_osm_route.py` | `make test`, `make gcr1-test` | données construites dans le test |
+| `test_pbf_extract_ways.py` | `tools/pbf_extract_ways.py` : 6 tests sur un petit `.osm.pbf` fabriqué par Pyosmium (couloir, marge, grille, erreurs, chaîne jusqu'à la manoeuvre) | `make test`, `make gcr1-test` | PBF et GPX construits dans le test |
+| `test_sim.c` (section « Guidage OSM ») | `sim_load_osm_guidance` : 100 manoeuvres, dépassement de capacité, fichier absent | `make test` | GCR1 fabriqués par `make_gcr1_fixture.py` |
 | `test_fit.c`, `verify_fit.py` | `core/fit` | `make test` | jeu fictif (`replay2.csv`, le test écrit `ride*.fit`) |
 | `test_gvt.c`, `test_mapview.c`, `test_polyfill.c`, `test_linedraw.c`, `verify_gvt.py` | Carte GVT1, rendu, verification sur donnees synthetiques | `make gvt-test` | données synthétiques de `make_gvt_fixture.py` |
 | `test_map_data.c` | `core/map_data` (GVM1) | `make map-test` | `fixture_overpass.geojson` |
@@ -89,6 +95,7 @@ Ce rejeu valide le décodage logiciel des trames BLE standard, pas la réception
 | Test | Résultat |
 |---|---|
 | `make test` | Code retour 0, 0 avertissement de compilation, 0 échec |
+| `make gcr1-test` | Lecteur C GCR1 (tampon et fichier produit par le script), conversion route vers GCR1, GPX vers OSM | aucun (inclus dans `make test`) |
 | Format de `gps.csv` | 13 vérifications OK |
 | Alertes | 48 lignes OK, tous les tests réussis |
 | Guidage | OK |
@@ -170,6 +177,113 @@ Test de validation adapté à la carte nationale, non versionné : 1 065 454 tui
 | Correction de l'emprise | `python3 tools/inspect_gvt.py france.gvt --patch-bbox` (confirmation donnée) | Réussi : en-tête réécrit, relu identique à l'emprise des tuiles du zoom 15 `[-5.1525879, 41.3273263, 9.8547363, 51.3168805]`. sha256 après correction `098a4a045db72dca22a9034c98ce5b2b94229c8cb099da9cd268ac85d93ee18a` |
 | Simulateur avec la carte nationale | `make sim GPX=Petit_tour_du_lac_de_Vouglan.gpx COLS=gps.csv CARTE=france.gvt` | Réussi : 1 065 454 tuiles, zooms 11 à 15, 100 % du parcours (54,1 km) couvert. Recherche de tuile en mode fichier (`gvt_find_entry`). Aucune mesure de temps, aucun essai sur l'appareil |
 | Aperçus de l'interface | `make ui` | **Échec**, identique sur `9280699` (avant les changements de revue) : mode `h`, sept contrôles sur huit en échec, les autres modes non lancés. Cause déduite, non corrigée : fenêtre du km 21 au km 36 écrite en dur (`ui/app_preview.c`, lignes 122 et 123) alors que `tests/data/replay2.csv` s'arrête à 17 789,56 m. Voir B13 |
+
+### Fusion du guidage avec main et extracteur PBF, Mac de Nicolas, 10 décembre 2026
+
+- Date : 10 décembre 2026
+- Commit : `6b04396892ca3d22ce0c0de781d82635c53aa569`, branche `integration/guidage-osm` (fusion de `main` à `a0e8d54` avec la branche du guidage et l'extracteur PBF)
+- Machine : le Mac des rejeux précédents, `.venv` actif ; versions non relevées de nouveau
+- Commande : `make clean` puis `make test`
+- Code retour : 0, aucun échec : tests BLE, 8 tests Python GPX vers OSM, 6 tests de l'extracteur PBF, 2 tests Python route vers GCR1, `test_osm_guidance_file`, section « Guidage OSM » de `test_sim`, `verify_fit.py`
+- Non couvert : extracteur sur un vrai `.osm.pbf` (temps, mémoire), `make sim` et `make ui` avec un GCR1, CI GitHub Actions sur ce commit, vraie sortie
+
+### Extracteur PBF, bac à sable Linux, 6 décembre 2026
+
+- Date : 6 décembre 2026
+- Commit : `1afc129d68358b972638510b4a94d038ff9142a8` (clone du bac à sable, fusion de `main` et de la branche du guidage)
+- Machine : bac à sable Linux, gcc 13.3.0, Python 3.12.3, Pyosmium 4.3.2
+- Commande : `make clean` puis `make test`, code retour 0 ; `python3 tests/test_pbf_extract_ways.py` : 6 tests réussis
+- Contrôle par mutation : 8 mutations de `tools/pbf_extract_ways.py` (premier ou dernier point seul testé, voisinage de grille réduit en x ou en y, échantillonnage du parcours trop espacé, marge élargie, filtre `highway` supprimé, identifiants de points supprimés) ; deux ont survécu au premier essai, les tests ont été complétés, les huit sont détectées
+- Non couvert : vrai fichier `.osm.pbf` (temps et mémoire), Mac, CI GitHub Actions après la fusion
+
+### Guidage OSM, Mac de Nicolas, 5 décembre 2026
+
+- Date : 5 décembre 2026
+- Commit : `5ae6b4cad1b13ea5d56157cab4ee22ae62e0369e`, branche `feat/true-guidance` après `git pull` (avant la fusion avec `main`)
+- Machine : MacBook Air, macOS 26.6.2 (25G83), Apple clang 21.0.0 (clang-2100.1.1.101), Python 3.9.6 dans un `.venv` ; `garmin-fit-sdk` 21.222.0 et `fitdecode` 0.11.0
+- Commande : `make clean` puis `make test`
+- Code retour : 0, aucun échec : 8 tests Python GPX vers OSM, 2 tests Python route vers GCR1, `test_osm_guidance_file`, section « Guidage OSM » de `test_sim`, `verify_fit.py`. L'heure locale de `test_sim` suit le fuseau (09:50 contre 08:50 sous Linux)
+- Non couvert : `make sim` avec un GCR1, aperçu avec `guidage.gcr1`, vraie sortie (fichier `sortie.gpx` absent lors de l'essai)
+
+### Rejeu complet après l'aperçu de l'interface, Codespaces, 28 novembre 2026
+
+- Date : 28 novembre 2026
+- Commit : `61955cdb3dd9181c9dce3a2ca6d921c8a0165e0e`, arbre propre (`git status --short` vide)
+- Machine : GitHub Codespaces, même environnement que les rejeux précédents (Linux 6.8.0-1070-azure, gcc 13.3.0, Python 3.14.2) ; versions non relevées de nouveau
+- Commande : `make clean` puis `make test`
+- Code retour : 0, aucun échec dans la sortie
+- Contrôles réussis : 8 tests Python GPX vers OSM, 2 tests Python route vers GCR1, `test_osm_guidance`, `test_osm_guidance_file`, section GCR1 de `test_sim`, `verify_fit.py`
+- Non couvert : `ui/app.c`, `ui/app_preview.c`, `make ui`, `make sim`, CI GitHub Actions, vraie sortie
+
+### Aperçu de l'interface avec le guidage OSM, bac à sable Linux, 27 novembre 2026
+
+- Commit : aucun (modifications de `ui/app_preview.c` non commitées au moment de l'essai, sur un arbre identique à `9d48e58103177bee202cc4ea6cc85c4ef7e8511b` pour le reste)
+- Machine : bac à sable Linux, gcc 13.3.0, LVGL 9.2.2 (compilé à `-O1`), Python 3.12.3, Pillow 13.0.0
+- Données : parcours synthétique copié en `sortie.gpx`, `replay2.csv`, et un `guidage.gcr1` fictif de 43 manoeuvres (types en rotation, tous les 1,5 km)
+- Commande : `sh ui/build_preview.sh a`
+- Résultat : le guidage est chargé (43 manoeuvres) et l'interface affiche une flèche et « 196 m » à 29,8 km, pour un demi-tour à gauche prévu à 30 km (vérification visuelle, sans test automatique). Les autres types de flèche n'ont pas été regardés
+- Huit contrôles du mode `a` affichent ECHEC : ils sont identiques avec la version précédente de l'interface (construite à partir du commit d'avant D22). Cause : B13, le mode `a` de `make ui` est calé sur la sortie de référence de 103 km (tronçon du km 21 au km 36), pas sur le parcours synthétique
+- À refaire sur un commit et sur le Mac
+
+### Rejeu complet après le guidage OSM des flèches, Codespaces, 26 ou 27 novembre 2026
+
+- Date : 26 ou 27 novembre 2026, date exacte non relevée
+- Commit : `9d48e58103177bee202cc4ea6cc85c4ef7e8511b`, branche `feat/true-guidance`, arbre propre
+- Machine : GitHub Codespaces, Linux 6.8.0-1070-azure
+- Versions : gcc 13.3.0 (Ubuntu 13.3.0-6ubuntu2~24.04.1), Python 3.14.2
+- Commande : `make clean` puis `make test`
+- Code retour : 0, aucun échec, aucun avertissement de compilation
+- Contrôles réussis : 8 tests Python GPX vers OSM (types de virage, catégories, rond-point, distance), 2 tests Python route vers GCR1, `test_osm_guidance` (tampon de 8 manoeuvres), `test_osm_guidance_file`, section GCR1 de `test_sim`, `verify_fit.py`
+- Non couvert : interface (`ui/app.c`), `make ui`, `make sim`, CI GitHub Actions, vraie sortie
+
+### Rejeu complet sous Codespaces, 25 ou 26 novembre 2026 (avant le guidage des flèches)
+
+- Date : 25 ou 26 novembre 2026, date exacte non relevée
+- Commit : `22851ffd165ce1d1e18be9e0757ff8cefc5b9506`, branche `feat/true-guidance`, arbre propre hors le fichier du patch non suivi
+- Machine : GitHub Codespaces, Linux 6.8.0-1070-azure
+- Versions : gcc 13.3.0 (Ubuntu 13.3.0-6ubuntu2~24.04.1), Python 3.14.2
+- Commande : `make test`
+- Code retour : 0, aucun échec
+- Contrôles nouveaux, tous réussis : lecture d'un fichier GCR1 produit par le script, 2 tests Python route vers GCR1, 4 tests Python GPX vers OSM, section « Guidage OSM (GCR1) dans le moteur » de `test_sim`, `verify_fit.py`
+- Écarts connus : rejeu sous Linux et non sur le Mac ; installation des dépendances Python non observée ; CI GitHub Actions non vérifiée
+
+### Contrôle des nouveaux tests de guidage par mutation, 26 novembre 2026 (bac à sable Linux)
+
+Principe : casser volontairement le code dans une copie et vérifier qu'un test échoue.
+
+- Python (`gpx_to_osm_route.py`) : 4 mutations (rond-point ignoré, seuil de léger modifié, demi-tour confondu avec un virage, côté inversé), toutes détectées.
+- C (`osm_guidance_next_turn`) : 5 mutations. Une a survécu au premier essai (type « gauche » inversé, aucun test ne l'utilisait) : tests complétés, puis les mutations « gauche », « léger à droite » et « demi-tour à gauche » sont détectées. « Distance négative acceptée » et « type inconnu ignoré » étaient détectées dès le premier essai.
+- Ces contrôles n'ont pas été rejoués sur le Mac ni sous Codespaces.
+
+### Rejeu GCR1 dans le bac à sable Linux, 25 novembre 2026
+
+- Machine : Ubuntu 24.04, gcc 13.3.0, Python 3.12.3 ; `garmin-fit-sdk` 21.222.0 et `fitdecode` 0.11.0
+- Base : branche `feat/true-guidance` à `e2f2135`, avec le patch du 25 novembre 2026. Le patch n'était pas commité : aucun commit à consigner. Le rejeu sur commit est consigné dans la section précédente.
+
+| Commande | Avant correctif | Après correctif |
+|---|---|---|
+| `make test` sur `e2f2135` seul | code retour 0 (le défaut n'était pas vu) | sans objet |
+| `make gcr1-test` avec `tests/test_osm_guidance_file.c` seul | échec : `osm_guidance_load` refuse le fichier | réussi |
+| `python3 tests/test_gpx_to_osm_route.py` avec le test de distance seul | échec : 111,2 m annoncés, 189,8 m attendus | réussi (4 tests) |
+| `make test` complet | sans objet | code retour 0 |
+
+Mesure : `core/route.c` et la somme haversine Python donnent 66 000,04 m sur `synthetique.gpx` (13 938 points).
+
+### Rejeu GCR1 sur le Mac de Nicolas
+
+- Date : 23 novembre 2026
+- Machine : MacBook Air de Nicolas, macOS 26.6.2, Apple clang 21.0.0, Python 3.9.6
+- Branche : `feat/true-guidance`
+- Commit initial : `876910847fe139e5cf8cec9c9957f9a20dbc67a1` pour les premiers tests
+- Correctif de map-matching : `c9f5f9d37cb2010b9b6815a9ef95f64264586770`
+- Documentation : `9402bf15ebee86aa9690f575313de1e56bab15f2` puis mise à jour suivante
+
+| Commande | Résultat |
+|---|---|
+| `make gcr1-test` | Réussi : lecteur C OK, route vers GCR1 OK, trois tests GPX/OSM OK |
+| `make test` | Réussi : suite complète du jeu fictif OK |
+
+Ces rejoues portent sur le code des outils et du lecteur C. Ils ne constituent pas une validation sur l'ESP32-S3. Ils ne couvraient pas la lecture d'un fichier produit par le script : le test C lisait un tampon fabriqué à la main, ce qui masquait le défaut B14.
 
 ### Rejeu sur la machine de Nicolas
 

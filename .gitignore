@@ -11,6 +11,7 @@ venv/
 *.gpx
 *.fit
 *.tcx
+*.gcr1
 # Fichiers generes et secrets
 build/
 .env

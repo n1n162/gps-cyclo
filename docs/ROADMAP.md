@@ -11,7 +11,7 @@ Objectif : un dépôt propre, reproductible et documenté.
 - Rejouer les tests existants sur une machine équipée, consigner résultat, date, commit et environnement. Fait pour `make test` : bac à sable Linux le 21 novembre 2026, Mac de Nicolas le 22 novembre 2026 (`docs/TESTS.md`). Reste `make gvt-test` et `make map-test` sur le Mac de Nicolas.
 - Décider du sort de la branche `ecran-demarrage` (la branche locale `qwen` est abandonnée, voir D14).
 - Jeu de test fictif pour que `make test` marche sur un clone neuf : fait le 21 novembre 2026 (D15). Reste à étudier l'extension aux cibles `ui` et `nommage` (B10).
-- Ajouter `requirements.txt` et une cible `make test-all` (tests, carte, BLE). Prévoir un message clair quand `garmin-fit-sdk` ou `fitdecode` manque (B12).
+- `requirements.txt` ajouté le 25 novembre 2026 (versions du bac à sable Linux). Reste une cible `make test-all` (tests, carte, BLE) et un message clair quand `garmin-fit-sdk` ou `fitdecode` manque (B12).
 - Valider puis publier les huit documents racine.
 - Renommer `docs/ecran acceuil.jpg`.
 
@@ -23,7 +23,8 @@ Critère de fin : un clone neuf compile et passe `make test-all` sans fichier pe
 - Brancher le test BLE dans une cible Make : fait par la PR #10 (`bd6e04b`) : `make ble-test`, inclus dans `make test`.
 - Décider du sort de GVM1 et du décodeur BLE, tous deux appelés seulement par leurs tests.
 - Intégrer l'écran de démarrage au simulateur et à l'interface.
-- Mettre en place une intégration continue minimale.
+- Intégration continue minimale : workflow GitHub Actions présent (`.github/workflows/build.yml`, lance `make test`) depuis la branche `feat/true-guidance`. Reste à vérifier le résultat des exécutions et à épingler l'image et la version de Python.
+- Guidage OSM : lancer `pbf_extract_ways.py` sur un vrai `.osm.pbf` (temps et mémoire), puis `make sim GCR1=...` sur une vraie sortie ; mesurer capacité, décalage de distance, durée du map-matching et qualité des flèches ; afficher le nom de la rue (vérifier les glyphes de la police) et annoncer l'arrivée ; décider de la suppression de `core/guidance` ; chargement en flux pour le matériel (phase 2).
 - Découper `ui/app.c` (environ 2100 lignes), une responsabilité à la fois, avec les tests rejoués au vert à chaque étape.
 
 Critère de fin : tests au vert, aucun problème connu de priorité haute dans ETAT_DU_PROJET.md.

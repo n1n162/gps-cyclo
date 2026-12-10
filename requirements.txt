@@ -1,0 +1,5 @@
+# Dependances Python de make test (verification des fichiers FIT, tests/verify_fit.py ; extraction PBF, tools/pbf_extract_ways.py).
+# Versions utilisees lors de la derniere execution reussie de make test (Python 3.12).
+garmin-fit-sdk==21.222.0
+fitdecode==0.11.0
+osmium==4.3.2

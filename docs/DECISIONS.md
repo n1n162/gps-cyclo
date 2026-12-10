@@ -108,6 +108,40 @@ Format : une décision par entrée, jamais réécrite. Pour changer d'avis, ajou
 - Décision : une seule PR, fusionnée par squash. La branche `carte-france` est conservée après la fusion : elle garde le détail de ses commits (titres répétés ou en anglais).
 - Raison : un historique lisible dans `main`. Un découpage en plusieurs PR (convertisseur et carte, lecteur, socle ESP-IDF) a été écarté : plus long à préparer pour le même résultat.
 
+### D19. Format GCR1 : partie fixe de 13 octets, le script Python fait foi
+- Date : 25 novembre 2026
+- Décision : le format est défini par `tools/route_to_gcr1.py` et `tests/test_route_to_gcr1.py`. Le lecteur C `core/osm_guidance.c` s'y conforme (partie fixe de 13 octets) et avance de la longueur de nom annoncée, même quand il n'en lit que 63 octets. Les noms sont tronqués à 63 octets sans couper un caractère UTF-8.
+- Constat : le lecteur lisait 14 octets, l'écrivain en écrit 13 ; un fichier produit par le script était refusé. Le test C ne le voyait pas, car il lisait un tampon fabriqué à la main (B14).
+- Conséquence : `tests/test_osm_guidance_file.c` lit un fichier produit par le script, dans `make gcr1-test`.
+- Ce correctif modifie du code existant à la demande de Nicolas (25 novembre 2026) ; il reste à valider (règle 2 de `CLAUDE.md`).
+
+### D20. Distance des manoeuvres GCR1 : distance le long du GPX
+- Date : 25 novembre 2026
+- Décision : `distance_from_start_m` est la distance cumulée le long du GPX, et non le long du chemin OSM.
+- Raison : la position du simulateur est mesurée sur le GPX par `core/route.c`. Sur le jeu fictif, `core/route.c` et la somme haversine Python donnent la même longueur (66 000,04 m). L'ancien calcul cumulait les liens OSM et datait la manoeuvre à l'ancre précédente : 111,2 m annoncés pour une manoeuvre située à 189,8 m dans le test (B16).
+- Limite : la dérive cumulée de l'ancien calcul sur une vraie sortie n'a pas été mesurée (aucun GPX personnel disponible dans le bac à sable). Le nouveau calcul supprime la cause par construction.
+- Conséquence : test `test_maneuver_distance_is_distance_along_the_gpx` dans `tests/test_gpx_to_osm_route.py`.
+
+### D21. Capacité GCR1 du simulateur
+- Date : 25 novembre 2026
+- Décision : constante `OSM_SIM_MAX` (512) dans `sim/sim_engine.h`, à la place du 64 écrit en dur. Au-delà, `sim_load_osm_guidance` renvoie -2, écrit un message sur `stderr` et laisse le guidage OSM désactivé.
+- Mémoire : 512 manoeuvres de 144 octets, soit 73 728 octets statiques dans `sim_t` (variable globale de `sim/sim_main.c`).
+- Limites : 512 est un choix sans mesure sur une vraie sortie. Pour le matériel, charger toutes les manoeuvres en RAM n'est pas prévu : un curseur de lecture en flux reste à étudier.
+
+### D22. Le guidage OSM remplace le guidage géométrique pour les flèches
+- Date : 26 novembre 2026
+- Décision (Nicolas) : le virage affiché vient du GCR1 (`core/osm_guidance`), et non plus de la géométrie de la trace (`core/guidance`). Le guidage OSM porte donc aussi les flèches.
+- Mise en oeuvre : `gpx_to_osm_route.py` calcule le sens du virage sur la trace GPX (mêmes seuils et fenêtre que `core/guidance`) et détecte les ronds-points par l'étiquette OSM ; deux types de demi-tour (9 et 10) s'ajoutent au format ; `osm_guidance_next_turn` fournit à l'interface les champs de l'ancien `guidance_turn_t` ; `ui_sample_t.turn` transporte le virage de la source des mesures vers l'interface ; `sim_main.c` charge le GCR1 avec `--guidage`.
+- Conséquences : sans GCR1, aucune flèche (pas de repli) ; une courbe sur la même voie OSM n'en donne plus ; les aperçus `make ui` n'ont plus de flèche. `core/guidance.c` et `tests/test_guidance.c` sont conservés mais plus utilisés par l'interface : leur suppression reste à décider.
+- Limites : qualité de la classification non mesurée sur une vraie sortie ; nom de rue et arrivée non affichés ; interface non exécutée dans le bac à sable (SDL2 absent).
+
+### D23. Les voies du guidage viennent du fichier PBF de la carte
+- Date : 6 décembre 2026
+- Décision (Nicolas) : un extracteur lit le `.osm.pbf` de la carte (Pyosmium) et écrit les voies routières proches du parcours au format Overpass ; `gpx_to_osm_route.py` ne change pas. La restauration d'`overpass_fetch.py` est écartée.
+- Raison : D16 a retiré la chaîne Overpass de `main` (une seule source OpenStreetMap, aucun accès réseau) ; le guidage dépendait de cette chaîne pour ses données.
+- Mise en oeuvre : `tools/pbf_extract_ways.py` (couloir de 150 m par défaut, voie gardée entière si un de ses points est dans le couloir) ; `osmium==4.3.2` dans `requirements.txt`.
+- Limites : essayé seulement sur un petit fichier fabriqué dans les tests ; temps et mémoire sur un vrai PBF non mesurés ; le map-matching teste chaque ancre contre toutes les voies extraites.
+
 ## Décisions à prendre
 
 | Sujet | Options | Éléments à réunir |

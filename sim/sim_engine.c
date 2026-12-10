@@ -1,5 +1,6 @@
 #include "sim_engine.h"
 #include "matcher.h"
+#include "osm_guidance.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -147,7 +148,47 @@ int sim_load(sim_t *s, const char *gpx_path, const route_t *route, const climb_t
         s->ascent[i] = asc;
     }
     s->speed = 1.0; s->playing = 1; s->batt = 100.0f;
+    s->osm_lookahead_m = 700.0f;
     return n;
+}
+
+typedef struct { FILE *f; } sim_gcr1_ctx;
+static int sim_gcr1_read(void *ctx, uint32_t offset, void *dst, uint32_t len)
+{
+    FILE *f = ((sim_gcr1_ctx *)ctx)->f;
+    if (fseek(f, (long)offset, SEEK_SET) != 0) return -1;
+    return fread(dst, 1, len, f) == len ? 0 : -1;
+}
+
+int sim_load_osm_guidance(sim_t *s, const char *gcr1_path)
+{
+    if (!s || !gcr1_path) return -1;
+    memset(&s->osm_guidance, 0, sizeof s->osm_guidance);
+    s->osm_lookahead_m = 0.0f;
+    FILE *f = fopen(gcr1_path, "rb");
+    if (!f) { fprintf(stderr, "GCR1 : ouverture impossible de %s\n", gcr1_path); return -1; }
+    sim_gcr1_ctx ctx = { f };
+
+    uint8_t header[8];
+    if (sim_gcr1_read(&ctx, 0, header, sizeof header) == 0 && memcmp(header, "GCR1", 4) == 0) {
+        uint32_t count = (uint32_t)header[4] | ((uint32_t)header[5] << 8) |
+                         ((uint32_t)header[6] << 16) | ((uint32_t)header[7] << 24);
+        if (count > OSM_SIM_MAX) {
+            fprintf(stderr, "GCR1 : %s contient %u manoeuvres, capacite %d (OSM_SIM_MAX) : guidage OSM desactive\n",
+                    gcr1_path, (unsigned)count, OSM_SIM_MAX);
+            fclose(f);
+            return -2;
+        }
+    }
+
+    int rc = osm_guidance_load(sim_gcr1_read, &ctx, s->osm_items, OSM_SIM_MAX, &s->osm_guidance);
+    fclose(f);
+    if (rc != 0) {
+        fprintf(stderr, "GCR1 : fichier %s illisible ou invalide : guidage OSM desactive\n", gcr1_path);
+        return rc;
+    }
+    s->osm_lookahead_m = 700.0f;
+    return 0;
 }
 
 void sim_free(sim_t *s)
@@ -223,4 +264,5 @@ void sim_get(const sim_t *s, sim_sample_t *o)
     o->gps_ok = !s->f_gps;
     o->battery_pct = (int)(s->batt + 0.5f);
     o->paused = s->rec_paused;
+    o->has_maneuver = osm_guidance_next(&s->osm_guidance, s->pos_m[s->idx], s->osm_lookahead_m, &o->maneuver);
 }

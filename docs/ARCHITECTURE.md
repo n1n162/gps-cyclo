@@ -67,6 +67,10 @@ Ce découpage sert de base à la réorganisation prévue dans `docs/ROADMAP.md`.
     Cartes : fichier OpenStreetMap .osm.pbf -> tools/osm_pbf_to_gvt.py -> fichier .gvt
              .gvt -> core/gvt -> core/mapview (+ polyfill, linedraw) -> ui (carte)
 
+    Guidage : fichier .osm.pbf + GPX -> tools/pbf_extract_ways.py -> voies OSM (JSON)
+              voies + GPX -> tools/gpx_to_osm_route.py -> route GPS-CYCLO-ROUTE-1
+              route -> tools/route_to_gcr1.py -> fichier .gcr1 -> core/osm_guidance -> ui (flèche de virage)
+
     Enregistrement : mesures -> core/fit -> fichier FIT (export manuel vers Strava)
 
 ## Formats de données
@@ -74,6 +78,7 @@ Ce découpage sert de base à la réorganisation prévue dans `docs/ROADMAP.md`.
 | Format | Fichiers | Statut |
 |---|---|---|
 | GVT1 | `core/gvt.*`, `tools/osm_pbf_to_gvt.py`, `docs/carte.md` | Actif, utilisé par l'interface et le simulateur. Cache de tuile de 65 536 octets, plus grande tuile mesurée 18 124 octets (extrait de Grenoble) et 90 865 octets (carte nationale : six tuiles dépassent 65 536 octets, voir `docs/carte.md`) |
+| GCR1 | `core/osm_guidance.*`, `tools/gpx_to_osm_route.py`, `tools/route_to_gcr1.py`, `docs/GUIDAGE_OSM.md` | Implémenté ; le virage affiché par l'interface en vient (D22) ; rejoué sous Linux et sur Mac, jamais avec une vraie sortie |
 | GVM1 | `core/map_data.*`, `tools/osm_to_gvm.py` | Ancien, conservé provisoirement. Utilisé seulement par son test |
 | `gps.csv` | `tools/convertir_cols.py`, `convertir_cols_pbf.py` | Base de cols et lieux issue d'OpenStreetMap. Fichier personnel, jamais versionné |
 
@@ -84,10 +89,11 @@ Ce découpage sert de base à la réorganisation prévue dans `docs/ROADMAP.md`.
 | `make test` | alertes, guidage, décodage BLE, simulation, montées, noms, trace, FIT, puis `verify_fit.py` | gcc, make, python3, `garmin-fit-sdk`, `fitdecode`. Aucun fichier personnel : jeu fictif généré par `tests/make_synthetique.py` |
 | `make ble-test` | compile et lance `tests/test_ble.c` avec `core/ble_decode.c` | gcc, make |
 | `make cols-format-test` | format des noms de cols | inclus dans `make test` |
+| `make gcr1-test` | lecture C GCR1, conversion route, map-matching GPX/OSM | inclus dans `make test` |
 | `make nommage` | noms avec vraie base | `tests/data/gps.csv` et `tests/data/sortie.gpx` |
 | `make gvt-test` | format et conversion GVT1, rendu carte, recherche d'index national synthétique, outil `tools/inspect_gvt.py` | python3 |
 | `make map-test` | ancien format GVM1 | |
-| `make sim GPX=... COLS=... CARTE=...` | simulateur interactif | SDL2, LVGL |
+| `make sim GPX=... COLS=... CARTE=... GCR1=...` | simulateur interactif | SDL2, LVGL |
 | `make ui` | aperçu de l'interface | télécharge LVGL 9.2.2, `tests/data/sortie.gpx` |
 
 Le contenu de `core/`, les formats de carte, le simulateur et l'interface sont conçus pour être testés sans matériel. Ces tests ont été rejoués en partie (voir `docs/TESTS.md` et `docs/ETAT_DU_PROJET.md`).

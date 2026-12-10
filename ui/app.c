@@ -1,5 +1,5 @@
 #include "app.h"
-#include "guidance.h"
+#include "osm_guidance.h"
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
@@ -291,7 +291,7 @@ static void turn_line(lv_layer_t *layer, int x1, int y1, int x2, int y2, lv_colo
     lv_draw_line(layer, &d);
 }
 
-static void turn_arrow_draw(lv_layer_t *layer, const lv_area_t *a, const guidance_turn_t *t,
+static void turn_arrow_draw(lv_layer_t *layer, const lv_area_t *a, const osm_turn_t *t,
                             int off_route, int large)
 {
     lv_color_t color = off_route ? COL_BAD : COL_TEXT;
@@ -1145,16 +1145,12 @@ static void nav_project_point(ui_app_t *a, int idx, float cx, float cy,
 
 static void update_turn_guidance(ui_app_t *a, const ui_sample_t *s)
 {
-    const route_t *r = a->course.route;
-    if (!r || r->n < 2) {
+    /* Le virage vient du guidage OSM charge par la source des mesures (osm_guidance_next_turn). */
+    if (!s->turn.found) {
         memset(&a->next_turn, 0, sizeof(a->next_turn));
         return;
     }
-    guidance_turn_t t;
-    if (!guidance_next_turn(r, s->pos_m, 700.0f, 35.0f, &t)) {
-        memset(&a->next_turn, 0, sizeof(a->next_turn));
-        return;
-    }
+    const osm_turn_t t = s->turn;
     a->next_turn = t;
     /* Une seule alerte par virage, meme si l ecran courant n est pas la carte. */
     if (s->gps_ok && s->on_route && t.dist_m <= 100.0f && t.dist_m >= 0.0f &&
@@ -1167,7 +1163,7 @@ static void update_turn_guidance(ui_app_t *a, const ui_sample_t *s)
 static void refresh_turn_card(ui_app_t *a, const ui_sample_t *s)
 {
     int off_route = s->gps_ok && !s->on_route && s->off_m >= 0.0f;
-    const guidance_turn_t *t = &a->next_turn;
+    const osm_turn_t *t = &a->next_turn;
 
     /* La prochaine manoeuvre est visible dans la barre d'etat de chaque page.
        On masque temporairement la batterie pour liberer cette petite zone. */

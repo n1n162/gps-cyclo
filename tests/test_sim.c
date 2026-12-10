@@ -90,6 +90,36 @@ int main(int argc, char **argv)
     for (int i = 0; i < 100 && s.playing; i++) sim_advance(&s, 1.0);
     snprintf(d, sizeof d, "(point %d sur %d)", s.idx, s.n);
     check("en fin de sortie la lecture s'arrete", !s.playing && s.idx == s.n - 1, d);
+    /* Guidage OSM (GCR1) : arguments optionnels, fichiers produits par tests/make_gcr1_fixture.py via le Makefile. */
+    if (argc > 3) {
+        printf("GUIDAGE OSM (GCR1) DANS LE MOTEUR\n");
+        int rc = sim_load_osm_guidance(&s, argv[2]);
+        snprintf(d, sizeof d, "(code %d, %u manoeuvres)", rc, (unsigned)s.osm_guidance.count);
+        check("chargement d'un GCR1 de 100 manoeuvres (plus que l'ancienne limite de 64)", rc == 0 && s.osm_guidance.count == 100, d);
+        sim_seek_pos(&s, 600.0f); sim_get(&s, &a);
+        check("a 600 m : virage a droite annonce (premiere manoeuvre a 1234 m)", a.has_maneuver && a.maneuver.type == OSM_MANEUVER_RIGHT && a.maneuver.distance_from_start_m == 1234, "");
+        sim_seek_pos(&s, 300.0f); sim_get(&s, &a);
+        check("a 300 m : rien d'annonce (934 m, hors fenetre de 700 m)", !a.has_maneuver, "");
+        sim_seek_pos(&s, 34000.0f); sim_get(&s, &a);
+        check("a 34000 m : l'arrivee (derniere manoeuvre, a 34100 m) est annoncee", a.has_maneuver && a.maneuver.type == OSM_MANEUVER_ARRIVAL, "");
+
+        FILE *fo = fopen(argv[3], "rb");
+        uint8_t hdr[8] = {0};
+        if (fo) { if (fread(hdr, 1, 8, fo) != 8) hdr[0] = 0; fclose(fo); }
+        uint32_t over = (uint32_t)hdr[4] | ((uint32_t)hdr[5] << 8) | ((uint32_t)hdr[6] << 16) | ((uint32_t)hdr[7] << 24);
+        snprintf(d, sizeof d, "(%u manoeuvres dans le fichier, capacite %d)", (unsigned)over, OSM_SIM_MAX);
+        check("jeu de test 'trop grand' : plus de manoeuvres que la capacite", over > OSM_SIM_MAX, d);
+        rc = sim_load_osm_guidance(&s, argv[3]);
+        sim_seek_pos(&s, 600.0f); sim_get(&s, &a);
+        snprintf(d, sizeof d, "(code %d)", rc);
+        check("fichier au-dela de la capacite : erreur -2 et guidage desactive", rc == -2 && !a.has_maneuver, d);
+        rc = sim_load_osm_guidance(&s, "fichier_inexistant.gcr1");
+        snprintf(d, sizeof d, "(code %d)", rc);
+        check("fichier introuvable : erreur -1", rc == -1, d);
+    } else {
+        printf("GUIDAGE OSM (GCR1) : controles ignores (fichiers GCR1 non fournis en arguments)\n");
+    }
+
     sim_free(&s);
     printf("%s\n", fails ? "ECHECS" : "TOUS LES TESTS REUSSIS");
     return fails != 0;

@@ -12,7 +12,7 @@ Le simulateur ouvre une fenêtre avec l'appareil à gauche (la souris joue le r�
 ## Lancer
 Dans le dossier du dépôt :
 
-    make sim GPX=~/Desktop/sortie.gpx COLS=~/Desktop/gps.csv CARTE=~/Documents/carte.gvt
+    make sim GPX=~/Desktop/sortie.gpx COLS=~/Desktop/gps.csv CARTE=~/Documents/carte.gvt GCR1=~/Documents/itineraire.gcr1
 
 - `GPX` : le parcours. Sans `RIDE`, c'est aussi la sortie rejouée : il doit alors contenir des heures (`<time>` sur chaque point), sinon le simulateur s'arrête avec « Sortie illisible ». La fréquence cardiaque, la cadence et la puissance sont lues si elles sont présentes.
 - `RIDE=autre.gpx` : pour rejouer une autre sortie sur ce parcours (elle doit contenir des heures).
