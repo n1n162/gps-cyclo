@@ -178,6 +178,15 @@ Test de validation adapté à la carte nationale, non versionné : 1 065 454 tui
 | Simulateur avec la carte nationale | `make sim GPX=Petit_tour_du_lac_de_Vouglan.gpx COLS=gps.csv CARTE=france.gvt` | Réussi : 1 065 454 tuiles, zooms 11 à 15, 100 % du parcours (54,1 km) couvert. Recherche de tuile en mode fichier (`gvt_find_entry`). Aucune mesure de temps, aucun essai sur l'appareil |
 | Aperçus de l'interface | `make ui` | **Échec**, identique sur `9280699` (avant les changements de revue) : mode `h`, sept contrôles sur huit en échec, les autres modes non lancés. Cause déduite, non corrigée : fenêtre du km 21 au km 36 écrite en dur (`ui/app_preview.c`, lignes 122 et 123) alors que `tests/data/replay2.csv` s'arrête à 17 789,56 m. Voir B13 |
 
+### Fusion du guidage avec main et extracteur PBF, Mac de Nicolas, 10 décembre 2026
+
+- Date : 10 décembre 2026
+- Commit : `6b04396892ca3d22ce0c0de781d82635c53aa569`, branche `integration/guidage-osm` (fusion de `main` à `a0e8d54` avec la branche du guidage et l'extracteur PBF)
+- Machine : le Mac des rejeux précédents, `.venv` actif ; versions non relevées de nouveau
+- Commande : `make clean` puis `make test`
+- Code retour : 0, aucun échec : tests BLE, 8 tests Python GPX vers OSM, 6 tests de l'extracteur PBF, 2 tests Python route vers GCR1, `test_osm_guidance_file`, section « Guidage OSM » de `test_sim`, `verify_fit.py`
+- Non couvert : extracteur sur un vrai `.osm.pbf` (temps, mémoire), `make sim` et `make ui` avec un GCR1, CI GitHub Actions sur ce commit, vraie sortie
+
 ### Extracteur PBF, bac à sable Linux, 6 décembre 2026
 
 - Date : 6 décembre 2026

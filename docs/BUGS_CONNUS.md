@@ -1,6 +1,6 @@
 # Bugs et défauts connus
 
-Statut : brouillon. Dernière mise à jour : 9 décembre 2026, fusion de `feat/ble-make-test` dans `main` par la PR #10 (`bd6e04b`) ; branche `integration/guidage-osm` fusionnée avec `main` à `a0e8d54`.
+Statut : brouillon. Dernière mise à jour : 10 décembre 2026, fusion de `feat/ble-make-test` dans `main` par la PR #10 (`bd6e04b`) ; branche `integration/guidage-osm` fusionnée avec `main` à `a0e8d54`.
 
 Colonne "Reproduit" : **oui** si une commande et sa sortie le prouvent, **non** si le défaut est seulement consigné. Les défauts de structure (`ui/app.c` monolithique, deux `lv_conf.h`, code probablement orphelin) restent dans `docs/ETAT_DU_PROJET.md`, section "Problèmes connus".
 
