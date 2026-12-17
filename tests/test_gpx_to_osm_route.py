@@ -156,5 +156,122 @@ class GpxToOsmRouteTests(unittest.TestCase):
         self.assertAlmostEqual(maneuvers[0]['distance_from_start_m'], 100.0, delta=20.0)
 
 
+    def run_full(self, points, ways, *extra, spacing='80', snap='30'):
+        """Lance le script avec le reglage par defaut des ancres (80 m) ; retourne (processus, resultat ou None)."""
+        with tempfile.TemporaryDirectory() as tmp:
+            gpx_path = os.path.join(tmp, 'route.gpx')
+            osm_path = os.path.join(tmp, 'osm.json')
+            out_path = os.path.join(tmp, 'matched.geojson')
+            with open(gpx_path, 'w', encoding='utf-8') as f:
+                f.write('<gpx><trk><trkseg>%s</trkseg></trk></gpx>' % ''.join('<trkpt lat="%.7f" lon="%.7f"/>' % p for p in points))
+            with open(osm_path, 'w', encoding='utf-8') as f:
+                json.dump({'elements': ways}, f)
+            proc = subprocess.run(['python3', SCRIPT, gpx_path, osm_path, '--out', out_path, '--spacing-m', spacing,
+                                   '--max-snap-m', snap] + list(extra), text=True, capture_output=True)
+            result = None
+            if proc.returncode == 0:
+                with open(out_path, encoding='utf-8') as f:
+                    result = json.load(f)
+            return proc, result
+
+    def dense(self, corners, step_m=5.0):
+        """Un point GPX tous les step_m metres le long d'une ligne brisee."""
+        out = [corners[0]]
+        for a, b in zip(corners, corners[1:]):
+            n = max(1, int(hav_m(a, b) // step_m))
+            for k in range(1, n + 1):
+                out.append((a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n))
+        return out
+
+    def test_dense_gpx_does_not_multiply_anchors_and_keeps_distances(self):
+        a = (45.0, 5.0)
+        b = self.offset(a, 0, 1000)
+        c = self.offset(b, 1000, 0)
+        ways = [self.way(1, 'Rue A', [a, b]), self.way(2, 'Rue B', [b, c])]
+        proc, result = self.run_full(self.dense([a, b, c]), ways)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertLess(result['properties']['anchors'], 100)            # 401 points GPX, une ancre tous les 25 m environ
+        self.assertEqual([m['type'] for m in result['maneuvers']], ['right'])
+        self.assertAlmostEqual(result['maneuvers'][0]['distance_from_start_m'], 1000.0, delta=8.0)
+
+    def test_oneway_ramp_segments_do_not_hide_the_two_way_road(self):
+        a, b = (45.0, 5.0), (45.01, 5.0)
+        road = [self.offset(a, -12, 200 * k) for k in range(0, 6)]       # route a deux sens a 12 m de la trace, noeuds tous les 200 m
+        ramp = [self.offset(a, 0.2, 1000 - k) for k in range(0, 1001)]      # bretelle a sens unique vers le sud, segments de 1 m, sur la trace
+        ways = [self.way(1, 'Route', road), self.way(2, 'Bretelle', ramp, oneway='yes', highway='tertiary_link')]
+        track = self.dense([a, self.offset(a, 0, 1000)], 5.0)             # vers le nord, sur la bretelle (sens interdit) et a 12 m de la route
+        proc, result = self.run_full(track, ways)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(result['maneuvers'], [])
+
+    def test_network_cut_is_reported_only_with_allow_gaps(self):
+        a = (45.0, 5.0)
+        left_end, right_start, end = self.offset(a, 0, 400), self.offset(a, 0, 700), self.offset(a, 0, 1100)
+        decoy = [self.offset(a, 20, 0), self.offset(a, 20, 400)]              # voie parallele a 20 m, sans lien avec le reste
+        ways = [self.way(1, 'Rue A', [a, left_end]), self.way(2, 'Rue B', [right_start, end]), self.way(3, 'Leurre', decoy)]
+        track = self.dense([a, end], 5.0)
+        proc, _ = self.run_full(track, ways)
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn('--allow-gaps', proc.stderr)
+        proc, result = self.run_full(track, ways, '--allow-gaps')
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(len(result['properties']['breaks']), 1)
+        self.assertGreater(result['properties']['unmatched_anchors'], 0)
+        self.assertIn('cut', proc.stderr)
+        self.assertEqual(result['maneuvers'], [])      # aucune manoeuvre inventee a travers la coupure
+        coords = result['features'][0]['geometry']['coordinates']
+        before_cut = [c for c in coords if c[1] <= left_end[0]]
+        self.assertTrue(before_cut)
+        self.assertTrue(all(abs(c[0] - a[1]) < 0.00005 for c in before_cut))   # route appariee a Rue A, pas a la voie leurre (20 m a l'est)
+
+    def test_maneuvers_split_by_tiny_ways_are_merged(self):
+        a = (45.0, 5.0)
+        b = self.offset(a, 0, 1008)
+        b2 = self.offset(b, 20, 0)           # petit troncon de 20 m en plein virage (donne deux annonces 'droite' a 5 m d'ecart sans fusion)
+        c = self.offset(b2, 500, 0)
+        ways = [self.way(1, 'Rue A', [a, b]), self.way(2, 'Raccord', [b, b2]), self.way(3, 'Rue B', [b2, c])]
+        proc, result = self.run_full(self.dense([a, b, b2, c]), ways)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual([m['type'] for m in result['maneuvers']], ['right'])
+        self.assertEqual((result['maneuvers'][0]['from_name'], result['maneuvers'][0]['to_name']), ('Rue A', 'Rue B'))
+
+
+    def test_arc_grid_finds_arcs_across_cell_borders(self):
+        import gpx_to_osm_route as tool
+        a = (45.0, 5.0)
+        arc = {'a': a, 'b': self.offset(a, 0, 50), 'way': 1}
+        probe = tool.ArcGrid([arc], 30.0)
+        border = (math.floor(a[1] * probe.kx / probe.cell) + 1) * probe.cell       # limite de cellule juste a l'est de l'arc
+        lon_arc = (border - 5.0) / probe.kx
+        arc = {'a': (45.0, lon_arc), 'b': (45.0004, lon_arc), 'way': 1}
+        grid = tool.ArcGrid([arc], 30.0)
+        point = (45.0002, (border + 20.0) / grid.kx)                                 # a 25 m de l'arc, dans la cellule voisine
+        self.assertIn(arc, grid.near(point))
+        self.assertEqual(len(tool.candidates(point, [arc], 30.0, grid=grid)), 1)
+        west_border = border - probe.cell                                            # meme controle du cote ouest de l'arc
+        lon_arc = (west_border + 5.0) / probe.kx
+        arc = {'a': (45.0, lon_arc), 'b': (45.0004, lon_arc), 'way': 1}
+        grid = tool.ArcGrid([arc], 30.0)
+        point = (45.0002, (west_border - 20.0) / grid.kx)
+        self.assertIn(arc, grid.near(point))
+
+
+    def test_merge_close_keeps_the_sharpest_turn_and_the_outer_street_names(self):
+        import gpx_to_osm_route as tool
+
+        def m(kind, dist, deg, from_name, to_name):
+            return {'type': kind, 'distance_from_start_m': dist, 'turn_deg': deg, 'from_name': from_name,
+                    'to_name': to_name, 'from_way': from_name, 'to_way': to_name, 'lat': 45.0, 'lon': 5.0}
+
+        merged = tool.merge_close([m('straight', 100, 0, 'A', 'B'), m('right', 110, 90, 'B', 'C'), m('straight', 120, 0, 'C', 'D')])
+        self.assertEqual([(x['type'], x['from_name'], x['to_name']) for x in merged], [('right', 'A', 'D')])
+        merged = tool.merge_close([m('slight_right', 100, 40, 'A', 'B'), m('right', 115, 90, 'B', 'C')])
+        self.assertEqual([x['type'] for x in merged], ['right'])
+        merged = tool.merge_close([m('right', 100, 90, 'A', 'B'), m('roundabout', 120, 0, 'B', 'C')])
+        self.assertEqual([x['type'] for x in merged], ['roundabout'])
+        merged = tool.merge_close([m('right', 100, 90, 'A', 'B'), m('left', 126, -90, 'B', 'C')])      # plus de 25 m : deux annonces
+        self.assertEqual([x['type'] for x in merged], ['right', 'left'])
+
+
 if __name__ == '__main__':
     unittest.main()
