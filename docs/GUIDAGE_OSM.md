@@ -50,7 +50,7 @@ python3 tools/pbf_extract_ways.py --pbf region.osm.pbf --gpx sortie.gpx --out ex
 Pour obtenir une route OSM depuis un GPX :
 
 ```sh
-python3 tools/gpx_to_osm_route.py sortie.gpx extrait.json --out route.geojson
+python3 tools/gpx_to_osm_route.py sortie.gpx extrait.json --out route.geojson --allow-gaps
 ```
 
 Pour produire le fichier compact :
@@ -68,6 +68,13 @@ make sim GPX=sortie.gpx GCR1=route.gcr1
 Pour l'aperçu de l'interface sans fenêtre, copier `route.gcr1` en `tests/data/guidage.gcr1` (fichier ignoré par git), puis lancer `make ui` : `ui/app_preview.c` le charge s'il existe.
 
 Seul `pbf_extract_ways.py` exige Pyosmium (`osmium`, dans `requirements.txt`) ; les autres scripts n'utilisent que la bibliothèque standard Python. L'ancienne chaîne Overpass (`tools/overpass_fetch.py`) a été retirée de `main` (D16) et reste consultable sous le tag `archive/chaine-overpass`.
+
+## Appariement : ancres, coupures et annonces proches
+
+- **Ancres.** Une ancre au plus tous les 80 m (`--spacing-m`), et un point du GPX n'est gardé que s'il est à au moins 25 m de l'ancre précédente : un GPX dense (un point tous les 5 m) ne multiplie plus les ancres. La distance de chaque ancre est mesurée le long de la trace GPX (D20).
+- **Candidats.** Pour chaque ancre, au plus deux arcs par voie et par sens (le plus proche, puis un autre à au moins 15 m), 12 au total, dans un rayon de 30 m (`--max-snap-m`). Les petits segments d'une bretelle à sens unique ne cachent plus la route à deux sens voisine.
+- **Coupures.** Par défaut, un réseau coupé ou absent le long du GPX est une erreur. Avec `--allow-gaps`, les ancres sans route sont ignorées et chaque coupure est signalée sur `stderr` et dans le fichier (`breaks`, `unmatched_anchors`) ; aucune manoeuvre n'est inventée à travers une coupure.
+- **Annonces proches.** Les manoeuvres à moins de 25 m l'une de l'autre sont fusionnées : un carrefour découpé en plusieurs petites voies OSM ne donne qu'une annonce (le virage le plus net, avec la rue de départ de la première et la rue d'arrivée de la dernière).
 
 ## Format GCR1
 
@@ -114,7 +121,7 @@ make test
 - le lecteur C GCR1 sur un tampon fabriqué à la main ;
 - le lecteur C sur un fichier produit par le script (jeu de `tests/make_gcr1_fixture.py`) ;
 - le test de conversion route GeoJSON vers GCR1 ;
-- les huit tests GPX vers route OSM ;
+- les quatorze tests GPX vers route OSM (ancres, bretelles à sens unique, coupures du réseau, fusion des annonces proches) ;
 - les six tests de l'extracteur PBF, sur un petit fichier `.osm.pbf` fabriqué avec Pyosmium.
 
 Rejeux consignés dans `docs/TESTS.md`.
@@ -127,5 +134,5 @@ Rejeux consignés dans `docs/TESTS.md`.
 - Sans GCR1 chargé, aucune flèche (pas de repli sur la géométrie). Une courbe sur la même voie OSM ne donne pas de flèche. Nom de rue et arrivée non affichés.
 - Le format ne contient pas encore les arcs complets de toutes les routes ni une topologie embarquée plus riche.
 - Le chargement depuis la microSD et la mise à jour avec la position GPS en temps réel n'existent pas encore (phase 2) ; le simulateur charge un fichier avec `--guidage`.
-- L'extracteur PBF n'a été essayé que sur un petit fichier de test : temps et mémoire sur un vrai fichier `.osm.pbf` ne sont pas mesurés. Il lit tout le fichier ; pour la France entière, prévoir beaucoup de mémoire (index des positions de points).
-- Le map-matching teste chaque ancre contre toutes les voies extraites : sa durée sur un long parcours n'est pas mesurée.
+- Mesure de l'extracteur PBF (Mac de Nicolas, décembre 2026, date exacte non relevée) : 46 min 30 s sur `france-latest.osm.pbf` (5,1 Go) pour un parcours de 54 km, 850 voies gardées, un seul coeur de processeur utilisé. Un extrait régional est beaucoup plus rapide. Il affiche un message de progression toutes les minutes. Mémoire non mesurée.
+- Mesure du map-matching : avant correction, 13 min 48 s sur le Mac pour 54 km (9 983 ancres), puis un échec « OSM graph is disconnected ». Après correction, 1,6 s dans le bac à sable pour 1 887 ancres, sur les mêmes fichiers.
