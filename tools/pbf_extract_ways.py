@@ -15,6 +15,7 @@ import json
 import math
 import os
 import sys
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from gpx_to_osm_route import read_gpx, resample  # noqa: E402
@@ -59,8 +60,15 @@ def extract(pbf, corridor):
             super().__init__()
             self.ways = []
             self.without_location = 0
+            self.seen = 0
+            self.started = self.last_report = time.monotonic()
 
         def way(self, w):
+            self.seen += 1
+            if self.seen % 50000 == 0 and time.monotonic() - self.last_report >= 60:
+                self.last_report = time.monotonic()
+                print('  ... %d voies lues, %d gardees, %d min ecoulees' % (
+                    self.seen, len(self.ways), (self.last_report - self.started) / 60), file=sys.stderr, flush=True)
             tags = dict(w.tags)
             if not tags.get('highway'):
                 return
@@ -105,6 +113,7 @@ def main():
         print("Pyosmium est requis : python3 -m pip install -r requirements.txt", file=sys.stderr)
         return 2
     corridor = Corridor(tracks, args.margin_m)
+    print('Lecture de %s (peut durer longtemps sur un grand fichier : un extrait regional est plus rapide)...' % args.pbf, file=sys.stderr, flush=True)
     ways, skipped = extract(args.pbf, corridor)
     with open(args.out, 'w', encoding='utf-8') as f:
         json.dump({'version': 0.6, 'generator': 'tools/pbf_extract_ways.py', 'elements': ways}, f, ensure_ascii=False)
