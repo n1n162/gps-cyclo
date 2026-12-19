@@ -59,18 +59,20 @@ def read_gpx(path):
 def resample(points, spacing=80.0):
     """Keep the GPX order and create anchors at a bounded distance interval."""
     out = [points[0]]
-    carry = 0.0
+    distance = 0.0
+    next_anchor = spacing
     for a, b in zip(points, points[1:]):
         length = hav(a, b)
         if length == 0:
             continue
-        d = spacing - carry
-        while d < length:
-            t = d / length
+        end_distance = distance + length
+        while next_anchor < end_distance:
+            t = (next_anchor - distance) / length
             out.append((a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])))
-            d += spacing
-        carry = (carry + length) % spacing
-        out.append(b)
+            next_anchor += spacing
+        distance = end_distance
+    if hav(out[-1], points[-1]) > 0.01:
+        out.append(points[-1])
     return out
 
 
