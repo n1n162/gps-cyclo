@@ -10,6 +10,7 @@ import bisect
 import heapq
 import json
 import math
+import sys
 import xml.etree.ElementTree as ET
 
 EARTH_R = 6371008.8
@@ -58,19 +59,51 @@ def read_gpx(path):
 def resample(points, spacing=80.0):
     """Keep the GPX order and create anchors at a bounded distance interval."""
     out = [points[0]]
-    carry = 0.0
+    distance = 0.0
+    next_anchor = spacing
     for a, b in zip(points, points[1:]):
         length = hav(a, b)
         if length == 0:
             continue
-        d = spacing - carry
-        while d < length:
-            t = d / length
+        end_distance = distance + length
+        while next_anchor < end_distance:
+            t = (next_anchor - distance) / length
             out.append((a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])))
-            d += spacing
-        carry = (carry + length) % spacing
-        out.append(b)
+            next_anchor += spacing
+        distance = end_distance
+    if hav(out[-1], points[-1]) > 0.01:
+        out.append(points[-1])
     return out
+
+
+MIN_ANCHOR_GAP_M = 25.0
+
+
+def resample_anchors(points, spacing=80.0):
+    """Ancres le long du GPX et leur distance cumulee le long de la trace (comme core/route.c).
+
+    Une ancre au plus tous les `spacing` m, et un point d'origine n'est gardé que s'il est à au moins
+    min(spacing / 2, 25) m de l'ancre précédente : un GPX dense (un point tous les 5 m) ne multiplie pas les ancres."""
+    gap = min(spacing / 2.0, MIN_ANCHOR_GAP_M)
+    out, dists = [points[0]], [0.0]
+    total = 0.0
+    for a, b in zip(points, points[1:]):
+        length = hav(a, b)
+        if length == 0:
+            continue
+        while dists[-1] + spacing < total + length:
+            d = dists[-1] + spacing
+            t = (d - total) / length
+            out.append((a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])))
+            dists.append(d)
+        total += length
+        if total - dists[-1] >= gap:
+            out.append(b)
+            dists.append(total)
+    if total - dists[-1] > 0.5:
+        out.append(points[-1])
+        dists.append(total)
+    return out, dists
 
 
 def node_key(node, point):
@@ -173,12 +206,12 @@ def load_graph(paths):
                     continue
                 if not reverse_only:
                     arc = {'u': u, 'v': v, 'a': a, 'b': b, 'len': length, 'way': el['id'], 'name': name,
-                           'roundabout': roundabout}
+                           'roundabout': roundabout, 'fwd': True}
                     arcs.append(arc)
                     graph.setdefault(u, []).append(arc)
                 if not oneway or reverse_only:
                     arc = {'u': v, 'v': u, 'a': b, 'b': a, 'len': length, 'way': el['id'], 'name': name,
-                           'roundabout': roundabout}
+                           'roundabout': roundabout, 'fwd': False}
                     arcs.append(arc)
                     graph.setdefault(v, []).append(arc)
     if not arcs:
@@ -186,51 +219,91 @@ def load_graph(paths):
     return graph, arcs
 
 
-def candidates(point, arcs, max_snap, limit=8):
-    found = []
-    for arc in arcs:
+class ArcGrid:
+    """Grille d'arcs : une ancre n'est testée que contre les arcs de sa cellule, pas contre toutes les voies."""
+
+    def __init__(self, arcs, margin_m, cell_m=100.0):
+        self.cell = cell_m
+        lat0 = sum(arc['a'][0] for arc in arcs) / len(arcs)
+        self.kx = 111194.9 * math.cos(math.radians(lat0))
+        self.ky = 111194.9
+        self.cells = {}
+        for arc in arcs:
+            xs = [arc['a'][1] * self.kx, arc['b'][1] * self.kx]
+            ys = [arc['a'][0] * self.ky, arc['b'][0] * self.ky]
+            for ix in range(int((min(xs) - margin_m) // cell_m), int((max(xs) + margin_m) // cell_m) + 1):
+                for iy in range(int((min(ys) - margin_m) // cell_m), int((max(ys) + margin_m) // cell_m) + 1):
+                    self.cells.setdefault((ix, iy), []).append(arc)
+
+    def near(self, point):
+        return self.cells.get((int(point[1] * self.kx // self.cell), int(point[0] * self.ky // self.cell)), ())
+
+
+def candidates(point, arcs, max_snap, limit=12, grid=None):
+    """Arcs candidats pour une ancre : au plus deux par voie et par sens (le plus proche, puis un autre
+    à au moins 15 m), pour que les petits segments d'une bretelle ne cachent pas les routes voisines."""
+    best = {}
+    for arc in (grid.near(point) if grid is not None else arcs):
         dist, t, q = project_to_segment(point, arc['a'], arc['b'])
         if dist <= max_snap:
-            found.append({'arc': arc, 't': t, 'point': q, 'snap': dist})
+            best.setdefault((arc['way'], arc.get('fwd')), []).append({'arc': arc, 't': t, 'point': q, 'snap': dist})
+    found = []
+    for group in best.values():
+        group.sort(key=lambda c: c['snap'])
+        kept = [group[0]]
+        for c in group[1:]:
+            if len(kept) < 2 and all(hav(c['point'], k['point']) >= 15.0 for k in kept):
+                kept.append(c)
+        found.extend(kept)
     found.sort(key=lambda c: c['snap'])
     return found[:limit]
 
 
-def shortest(graph, start, goal, limit):
+def search_from(graph, start, limit, cache):
+    """Plus courts chemins depuis un noeud jusqu'à `limit` m, gardés en cache."""
+    key = (start, limit)
+    hit = cache.get(key)
+    if hit is None:
+        if len(cache) > 3000:
+            cache.clear()
+        dist, prev = {start: 0.0}, {}
+        heap = [(0.0, start)]
+        while heap:
+            cost, node = heapq.heappop(heap)
+            if cost != dist.get(node):
+                continue
+            for arc in graph.get(node, ()):
+                nd = cost + arc['len']
+                if nd <= limit and nd < dist.get(arc['v'], float('inf')):
+                    dist[arc['v']] = nd
+                    prev[arc['v']] = (node, arc)
+                    heapq.heappush(heap, (nd, arc['v']))
+        hit = cache[key] = (dist, prev)
+    return hit
+
+
+def shortest(graph, start, goal, limit, cache=None):
     if start == goal:
         return 0.0, []
-    dist = {start: 0.0}
-    prev = {}
-    heap = [(0.0, start)]
-    while heap:
-        cost, node = heapq.heappop(heap)
-        if cost != dist.get(node):
-            continue
-        if cost > limit:
-            break
-        if node == goal:
-            path = []
-            while node != start:
-                parent, arc = prev[node]
-                path.append(arc)
-                node = parent
-            path.reverse()
-            return cost, path
-        for arc in graph.get(node, ()):
-            nd = cost + arc['len']
-            if nd <= limit and nd < dist.get(arc['v'], float('inf')):
-                dist[arc['v']] = nd
-                prev[arc['v']] = (node, arc)
-                heapq.heappush(heap, (nd, arc['v']))
-    return None
+    dist, prev = search_from(graph, start, limit, cache if cache is not None else {})
+    if goal not in dist:
+        return None
+    path, node = [], goal
+    while node != start:
+        parent, arc = prev[node]
+        path.append(arc)
+        node = parent
+    path.reverse()
+    return dist[goal], path
 
 
-def connect(graph, left, right, expected):
+def connect(graph, left, right, expected, cache=None):
     """Return a directed, connected network path between two edge projections."""
     a, b = left['arc'], right['arc']
     if a is b and right['t'] >= left['t']:
         return (right['t'] - left['t']) * a['len'], []
-    middle = shortest(graph, a['v'], b['u'], max(500.0, expected * 4.0 + 100.0))
+    limit = max(500.0, math.ceil((expected * 4.0 + 100.0) / 100.0) * 100.0)
+    middle = shortest(graph, a['v'], b['u'], limit, cache)
     if middle is None:
         return None
     cost, path = middle
@@ -238,21 +311,22 @@ def connect(graph, left, right, expected):
     return total, path
 
 
-def route_match(anchors, graph, arcs, max_snap):
-    choices = [candidates(p, arcs, max_snap) for p in anchors]
-    if any(not c for c in choices):
-        bad = next(i for i, c in enumerate(choices) if not c)
-        raise ValueError('No OSM road within %.1f m of GPX anchor %d/%d' % (max_snap, bad + 1, len(anchors)))
+def route_match(anchors, graph, choices, allow_gaps=False):
+    """Apparie les ancres au réseau (Viterbi). Retourne (selected, links, breaks) ; breaks = indices des
+    ancres où le réseau est coupé (seulement avec allow_gaps, sinon une coupure est une erreur)."""
+    cache = {}
     costs = [c['snap'] ** 2 for c in choices[0]]
-    parents = []
-    links = []
+    history = [costs]
+    parents, links, breaks = [], [], []
     for i in range(1, len(choices)):
         expected = hav(anchors[i - 1], anchors[i])
         row_costs, row_parents, row_links = [], [], []
         for right in choices[i]:
             best_cost, best_parent, best_link = float('inf'), -1, None
             for j, left in enumerate(choices[i - 1]):
-                link = connect(graph, left, right, expected)
+                if costs[j] == float('inf'):
+                    continue
+                link = connect(graph, left, right, expected, cache)
                 if link is None:
                     continue
                 length, path = link
@@ -263,15 +337,23 @@ def route_match(anchors, graph, arcs, max_snap):
             row_parents.append(best_parent)
             row_links.append(best_link)
         if min(row_costs) == float('inf'):
-            raise ValueError('OSM graph is disconnected between GPX anchors %d and %d' % (i, i + 1))
-        costs, parents = row_costs, parents + [row_parents]
+            if not allow_gaps:
+                raise ValueError('OSM graph is disconnected between GPX anchors %d and %d (%.5f, %.5f); '
+                                 'use --allow-gaps to keep the matched parts' % (i, i + 1, anchors[i][0], anchors[i][1]))
+            breaks.append(i)
+            row_costs = [c['snap'] ** 2 for c in choices[i]]
+            row_parents = [-1] * len(choices[i])
+            row_links = [None] * len(choices[i])
+        costs = row_costs
+        history.append(costs)
+        parents.append(row_parents)
         links.append(row_links)
-    idx = min(range(len(costs)), key=costs.__getitem__)
     selected = [None] * len(choices)
-    selected[-1] = idx
+    selected[-1] = min(range(len(costs)), key=costs.__getitem__)
     for i in range(len(choices) - 1, 0, -1):
-        selected[i - 1] = parents[i - 1][selected[i]]
-    return choices, selected, links
+        parent = parents[i - 1][selected[i]]
+        selected[i - 1] = parent if parent >= 0 else min(range(len(history[i - 1])), key=history[i - 1].__getitem__)
+    return selected, links, breaks
 
 
 def route_geometry(choices, selected, links):
@@ -281,7 +363,11 @@ def route_geometry(choices, selected, links):
     for i in range(1, len(choices)):
         left = choices[i - 1][selected[i - 1]]
         right = choices[i][selected[i]]
-        _, path = links[i - 1][selected[i]]
+        link = links[i - 1][selected[i]]
+        if link is None:      # coupure du reseau : on saute a la nouvelle partie
+            coords.append(right['point'])
+            continue
+        _, path = link
         if left['arc'] is right['arc'] and not path:
             coords.append(right['point'])
             continue
@@ -297,6 +383,35 @@ def route_geometry(choices, selected, links):
     return compact
 
 
+MERGE_GAP_M = 25.0
+
+
+def merge_close(maneuvers, gap=MERGE_GAP_M):
+    """Fusionne les manoeuvres à moins de `gap` m l'une de l'autre : un carrefour découpé en plusieurs petites
+    voies OSM ne doit donner qu'une annonce. On garde le virage le plus net (un rond-point l'emporte), avec
+    la rue de départ de la première et la rue d'arrivée de la dernière."""
+    merged = []
+    group = []
+
+    def flush():
+        if not group:
+            return
+        def weight(m):
+            return (m['type'] == 'roundabout', m['type'] != 'straight', abs(m['turn_deg']))
+        best = dict(max(group, key=weight))
+        best['from_way'], best['from_name'] = group[0]['from_way'], group[0]['from_name']
+        best['to_way'], best['to_name'] = group[-1]['to_way'], group[-1]['to_name']
+        merged.append(best)
+
+    for m in maneuvers:
+        if group and m['distance_from_start_m'] - group[-1]['distance_from_start_m'] > gap:
+            flush()
+            group = []
+        group.append(m)
+    flush()
+    return merged
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('gpx')
@@ -304,14 +419,30 @@ def main():
     ap.add_argument('--out', required=True, help='output route GeoJSON')
     ap.add_argument('--max-snap-m', type=float, default=30.0)
     ap.add_argument('--spacing-m', type=float, default=80.0, help='GPX anchor interval')
+    ap.add_argument('--allow-gaps', action='store_true', help='keep the matched parts when the OSM network is cut or missing along the GPX, instead of failing')
     args = ap.parse_args()
     if args.max_snap_m <= 0 or args.spacing_m <= 0:
         ap.error('--max-snap-m and --spacing-m must be positive')
     try:
         original = read_gpx(args.gpx)
-        anchors = resample(original, args.spacing_m)
+        all_anchors, all_dists = resample_anchors(original, args.spacing_m)
         graph, arcs = load_graph(args.osm)
-        choices, selected, links = route_match(anchors, graph, arcs, args.max_snap_m)
+        grid = ArcGrid(arcs, args.max_snap_m)
+        anchors, anchor_dist, choices, unmatched = [], [], [], 0
+        for k, point in enumerate(all_anchors):
+            found = candidates(point, arcs, args.max_snap_m, grid=grid)
+            if not found:
+                if not args.allow_gaps:
+                    raise ValueError('No OSM road within %.0f m of GPX anchor %d (%.5f, %.5f); '
+                                     'use --allow-gaps to skip such anchors' % (args.max_snap_m, k + 1, point[0], point[1]))
+                unmatched += 1
+                continue
+            anchors.append(point)
+            anchor_dist.append(all_dists[k])
+            choices.append(found)
+        if len(anchors) < 2:
+            raise ValueError('fewer than two GPX anchors matched the OSM network')
+        selected, links, breaks = route_match(anchors, graph, choices, args.allow_gaps)
         coords = route_geometry(choices, selected, links)
     except (OSError, ValueError, json.JSONDecodeError, ET.ParseError) as e:
         ap.exit(2, 'gpx_to_osm_route: %s\n' % e)
@@ -321,11 +452,9 @@ def main():
     for i in range(1, len(coords)):
         distance += hav(coords[i - 1], coords[i])
     chosen_arcs = [choices[i][selected[i]]['arc'] for i in range(len(choices))]
-    # Distance cumulee le long du GPX (somme des segments, comme core/route.c) a chaque ancre :
-    # c'est la meme mesure que la position du simulateur, donc la cle de jointure du guidage.
-    anchor_dist = [0.0]
-    for i in range(1, len(anchors)):
-        anchor_dist.append(anchor_dist[-1] + hav(anchors[i - 1], anchors[i]))
+    # anchor_dist : distance cumulee le long du GPX a chaque ancre (comme core/route.c), la meme mesure
+    # que la position du simulateur, donc la cle de jointure du guidage.
+    break_set = set(breaks)
     line = GpxLine(original)
 
     def maneuver(kind, dist_m, angle, from_arc, to_arc):
@@ -339,6 +468,10 @@ def main():
     # un rond-point (etiquette OSM junction) donne une seule manoeuvre, a l'entree, avec la rue de sortie.
     roundabout_entry = None
     for i, arc in enumerate(chosen_arcs):
+        if i in break_set:      # coupure du reseau : pas de manoeuvre a travers la coupure
+            roundabout_entry = None
+            prev = arc
+            continue
         if prev is not None and arc['way'] != prev['way']:
             dist_m, angle = line.sharpest(anchor_dist[i - 1] - SPAN_M, anchor_dist[i] + SPAN_M)
             if arc['roundabout'] and not prev['roundabout']:
@@ -352,10 +485,14 @@ def main():
                 if kind != 'straight' or arc['name'] != prev['name']:
                     maneuvers.append(maneuver(kind, dist_m, angle, prev, arc))
         prev = arc
+    maneuvers = merge_close(maneuvers)
     output = {
         'type': 'FeatureCollection',
         'properties': {'format': 'GPS-CYCLO-ROUTE-1', 'source_gpx': args.gpx,
-                       'anchors': len(anchors), 'matched_anchors': len(selected),
+                       'anchors': len(all_anchors), 'matched_anchors': len(selected),
+                       'unmatched_anchors': unmatched,
+                       'breaks': [{'distance_from_start_m': round(anchor_dist[i], 1), 'lat': anchors[i][0], 'lon': anchors[i][1]}
+                                  for i in breaks],
                        'network_distance_m': round(distance, 1)},
         'features': [{'type': 'Feature', 'properties': {'type': 'matched_route'},
                       'geometry': {'type': 'LineString', 'coordinates': [[lon, lat] for lat, lon in coords]}}],
@@ -364,7 +501,11 @@ def main():
     with open(args.out, 'w', encoding='utf-8') as f:
         json.dump(output, f, ensure_ascii=False, indent=2)
     print('Wrote connected OSM-matched route: %s (%d anchors, %d manoeuvres)' %
-          (args.out, len(anchors), len(maneuvers)))
+          (args.out, len(all_anchors), len(maneuvers)))
+    if unmatched:
+        print('Warning: %d anchors without OSM road within %.0f m were skipped' % (unmatched, args.max_snap_m), file=sys.stderr)
+    for i in breaks:
+        print('Warning: OSM network cut at %.1f km (%.5f, %.5f)' % (anchor_dist[i] / 1000.0, anchors[i][0], anchors[i][1]), file=sys.stderr)
 
 
 if __name__ == '__main__':
