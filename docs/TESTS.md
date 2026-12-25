@@ -87,6 +87,15 @@ Scripts de préparation : `make_synthetique.py` (jeu fictif), `make_replay.py` (
 
 Ce rejeu valide le décodage logiciel des trames BLE standard, pas la réception BLE réelle ni l'intégration à l'interface ou à la carte ESP32-S3. Les cibles `make gvt-test`, `make map-test`, `make ui`, `make sim` et `make nommage` ne sont pas couvertes par ce rejeu.
 
+### `make sim` sur le Mac de Nicolas, tour du lac de Vouglan, 25 décembre 2026
+
+- Commit : `73c4566f9f69d808d79f6910e330721e5f724316` (`main` avant la PR #14)
+- Machine : MacBook Air ; versions du compilateur et de Python non relevées
+- Commande : `make sim GPX=... CARTE=... COLS=... GCR1=...`, puis la même sans `GCR1` ; code retour non relevé
+- Parcours : 54,1 km
+- Avec GCR1 : 63 manoeuvres ; flèches correctes ; carte couvrant 100 % du parcours ; 129 cols lus ; 3 montées nommées sur 4.
+- Sans GCR1 : une flèche tout droit restait affichée. Correctif fusionné par la PR #14, non revérifié à l'écran.
+
 ### `make test` complet sur le jeu fictif, bac à sable Linux, 21 novembre 2026
 
 - Environnement : bac à sable Linux de Claude, **pas la machine de Nicolas**. Ubuntu 24.04.5 LTS, gcc 13.3.0, Python 3.12.3, GNU Make 4.3, `garmin-fit-sdk` 21.222.0, `fitdecode` 0.11.0, options `-O2 -Wall -Wextra`.
