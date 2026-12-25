@@ -371,6 +371,7 @@ static void data_turn_draw(lv_event_t *e)
     lv_area_t area;
     lv_obj_get_coords(o, &area);
     int off = app->have_sample && app->last.gps_ok && !app->last.on_route && app->last.off_m >= 0.0f;
+    if (!app->next_turn.found && !off) return;
     turn_arrow_draw(layer, &area, &app->next_turn, off, 1);
 }
 
@@ -1085,6 +1086,7 @@ static void refresh_data(ui_app_t *a)
        La pente reste disponible dans les champs configurables. */
     setbg(a->d_grade_box, a->next_turn.found ?
           (a->next_turn.dist_m <= 50.0f ? COL_BAD : a->next_turn.dist_m <= 150.0f ? COL_ORG : COL_PANEL) : COL_PANEL);
+    lv_obj_invalidate(a->d_grade_box);
     settext(a->d_grade, "");
     if (a->next_turn.found) settext(a->d_turn_dist, "%.0f m", (double)a->next_turn.dist_m);
     else settext(a->d_turn_dist, "-- m");
