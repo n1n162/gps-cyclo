@@ -10,6 +10,7 @@ idf_component_register(
         fatfs
         sdmmc
         esp_driver_sdmmc
+	esp_psram
 )
 
 target_link_libraries(${COMPONENT_LIB} PRIVATE m)

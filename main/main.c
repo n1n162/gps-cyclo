@@ -3,6 +3,7 @@
 #include <stdio.h>
 
 #include "esp_log.h"
+#include "esp_psram.h"
 #include "gvt.h"
 #include "sd_card.h"
 
@@ -35,6 +36,8 @@ static int gvt_file_read(void *ctx, uint32_t offset, void *dst, uint32_t len)
 
 void app_main(void)
 {
+    ESP_LOGI(TAG, "sizeof(long) = %u octets", (unsigned)sizeof(long));
+    ESP_LOGI(TAG, "PSRAM disponible = %u octets", (unsigned)esp_psram_get_size());
     sdmmc_card_t *card = NULL;
     FILE *file = NULL;
 
