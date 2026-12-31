@@ -66,6 +66,15 @@ Scripts de préparation : `make_synthetique.py` (jeu fictif), `make_replay.py` (
 
 ## Résultats consignés
 
+### `idf.py build` sur le MacBook Air de Nicolas, 25 décembre 2026
+
+- Commit : `72c4c95`
+- Outils : ESP-IDF 5.4.5
+- Commande : `idf.py build`, code retour 0
+- Image : 0x48aa0 octets, 96 % de la partition libre
+- La compilation utilisait un `sdkconfig` et un `partitions.csv` locaux, non versionnés.
+- Second essai le même jour, sur `72c4c95` avec les modifications non commitées de `fix/config-firmware` : `idf.py -B /tmp/gps-verif -D SDKCONFIG=/tmp/gps-verif/sdkconfig build`, `sdkconfig` neuf tiré de `sdkconfig.defaults`, code retour 0, flash 16 Mo, partitions `ota_0` et `ota_1` de 8128K, image 0x48aa0 octets. Aucun essai sur la carte.
+
 ### `make test` et `make ble-test` dans GitHub Codespaces, 25 novembre 2026
 
 - Environnement : GitHub Codespaces sous Linux. Les versions exactes de l'OS, de gcc, de Python et de Make n'ont pas été relevées.
