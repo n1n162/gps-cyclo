@@ -10,7 +10,7 @@ LVGL_TAG=v9.2.2
 mkdir -p build/obj
 command -v python3 >/dev/null 2>&1 || { echo "Python 3 est absent."; exit 1; }
 python3 -c "import PIL" 2>/dev/null || { echo "Pillow est absent. Installer : python3 -m pip install pillow"; exit 1; }
-python3 ../tools/splash_to_c.py "../docs/ecran acceuil.jpg" "../ui/splash_img.c"
+python3 ../tools/splash_to_c.py "../docs/ecran_accueil.jpg" "../ui/splash_img.c"
 SDLC=$(sdl2-config --cflags)
 SDLL=$(sdl2-config --libs)
 if [ ! -f build/liblvgl.a ]; then
