@@ -2,7 +2,7 @@
 """Convertit l'image de l'ecran de demarrage en tableau C pour LVGL 9 (RGB565, 320 x 480).
 
 Usage :
-    python3 tools/splash_to_c.py "docs/ecran acceuil.jpg" ui/splash_img.c [--no-dither] [--preview apercu.png]
+    python3 tools/splash_to_c.py "docs/ecran_accueil.jpg" ui/splash_img.c [--no-dither] [--preview apercu.png]
 
 L'image est recadree au format de l'ecran (sans deformation), puis convertie en RGB565 avec un tramage ordonne
 (les degrades du ciel restent sans bandes). Le blanc reste exactement blanc. Le fichier produit declare
@@ -57,7 +57,7 @@ def to_png(data, path):
 
 def write_c(data, path):
     lines = [
-        "/* Genere par tools/splash_to_c.py a partir de docs/ecran acceuil.jpg : ne pas modifier a la main. */",
+        "/* Genere par tools/splash_to_c.py a partir de docs/ecran_accueil.jpg : ne pas modifier a la main. */",
         '#include "lvgl.h"',
         "",
         "#ifndef LV_ATTRIBUTE_MEM_ALIGN",

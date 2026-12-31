@@ -5,13 +5,13 @@ Le composant LVGL est intégré au simulateur SDL dans cette branche. L'intégra
 ## Composants
 - `tools/splash_to_c.py` recadre l'image en 320 × 480 et la convertit en RGB565 avec tramage.
 - `ui/splash.c` et `ui/splash.h` construisent l'écran LVGL, animent la barre de progression, gèrent le fondu et la suppression différée.
-- `ui/splash_img.c` sera généré à partir de `docs/ecran acceuil.jpg` par le script de conversion. Ce fichier généré n'est pas versionné.
+- `ui/splash_img.c` sera généré à partir de `docs/ecran_accueil.jpg` par le script de conversion. Ce fichier généré n'est pas versionné.
 
 ## Générer l'image
 Installer Pillow puis lancer :
 
     python3 -m pip install pillow
-    python3 tools/splash_to_c.py "docs/ecran acceuil.jpg" ui/splash_img.c
+    python3 tools/splash_to_c.py "docs/ecran_accueil.jpg" ui/splash_img.c
 
 Une prévisualisation peut être produite avec l'option `--preview aperçu.png`.
 

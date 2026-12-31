@@ -1,7 +1,7 @@
 #ifndef UI_SPLASH_H
 #define UI_SPLASH_H
 /* Ecran de demarrage du GPS velo (LVGL 9, portrait 320 x 480).
- * Image : docs/ecran acceuil.jpg, convertie par tools/splash_to_c.py en ui/splash_img.c (tableau RGB565 en memoire flash).
+ * Image : docs/ecran_accueil.jpg, convertie par tools/splash_to_c.py en ui/splash_img.c (tableau RGB565 en memoire flash).
  * L'ecran s'affiche avec une barre de progression, puis laisse la place a l'ecran suivant (fondu). Un toucher le passe.
  * Pendant l'affichage, l'application ne doit pas encore appeler ui_app_update() : voir docs/ecran_demarrage.md.
  * Compiler avec -DUI_SPLASH_NO_IMAGE pour un ecran sans image (fond uni) quand ui/splash_img.c n'a pas pu etre genere. */
