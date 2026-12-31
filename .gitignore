@@ -3,6 +3,7 @@ venv/
 .venv/
 *.pbf
 *.csv
+!partitions.csv
 # Cartes generees (france.gvt pese 1,7 Go) : jamais versionnees, voir docs/carte.md pour la recette
 *.gvt
 *.gvl
