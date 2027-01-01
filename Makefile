@@ -151,7 +151,7 @@ sim:
 	sh sim/build_sim.sh "$(GPX)" $(if $(RIDE),"$(RIDE)") $(if $(COLS),"$(COLS)") $(if $(CARTE),--carte "$(CARTE)") $(if $(GCR1),--guidage "$(GCR1)") $(OPTS)
 
 # Nommage avec une vraie base de cols (tests/data/gps.csv, export OpenStreetMap converti)
-nommage: $(BUILD)/name_real
+nommage: $(BUILD)/name_real $(DATA)/sortie.gpx $(DATA)/gps.csv
 	cd $(DATA) && ../../$(BUILD)/name_real filtre 0
 
 clean:
@@ -161,3 +161,6 @@ clean:
 # Tests unitaires du convertisseur d'image de l'ecran de demarrage (necessite Pillow).
 splash-test:
 	python3 tests/test_splash_to_c.py
+
+$(DATA)/gps.csv:
+	@echo "Place ta base de cols dans $(DATA)/gps.csv"; exit 1
