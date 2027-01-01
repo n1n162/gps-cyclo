@@ -1,6 +1,9 @@
 import csv, math, datetime, sys
-from garmin_fit_sdk import Decoder, Stream
-import fitdecode
+try:
+    from garmin_fit_sdk import Decoder, Stream
+    import fitdecode
+except ImportError:
+    sys.exit("Dependance manquante : pip install -r requirements.txt")
 
 rows=[]
 with open("replay2.csv") as f:
