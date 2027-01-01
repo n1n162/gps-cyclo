@@ -8,7 +8,7 @@ Colonne "Reproduit" : **oui** si une commande et sa sortie le prouvent, **non** 
 
 | Id | Défaut | Reproduit | Preuve ou source | Remarque |
 |---|---|---|---|---|
-| B01 | Recherche des cols cassée : depuis la modification de `gps.csv` du 29 octobre 2026 (id OSM conservé via `recup_cols.py`), le simulateur ne trouve plus les cols | non | Consigné dans `docs/ETAT_DU_PROJET.md` le 19 novembre 2026. `gps.csv` indisponible ici | Cause non analysée. `recup_cols.py` n'est pas dans le dépôt, l'analyse est impossible depuis GitHub seul |
+| B01 | Recherche des cols cassée : depuis la modification de `gps.csv` du 29 octobre 2026 (id OSM conservé via `recup_cols.py`), le simulateur ne trouve plus les cols | non | Consigné dans `docs/ETAT_DU_PROJET.md` le 19 novembre 2026. `gps.csv` indisponible ici | Non reproduit le 1er janvier 2027 : make nommage, 13 cols lus, 2 montees nommees par leur col |
 | B05 | Nom de fichier fautif : `docs/ecran acceuil.jpg` (espace et faute) | oui | Liste des fichiers du dépôt | Corrigé : renommé en `docs/ecran_accueil.jpg` |
 | B06 | Aucun `requirements.txt` | oui | Liste des fichiers du dépôt | Les scripts lancés par `gvt-test` et `map-test` n'importent que la bibliothèque standard Python (imports lus le 20 novembre 2026). `tools/strava_upload.py` et `tools/splash_to_c.py` n'ont pas été lus |
 | B10 | `make ui` et `make nommage` exigent encore des fichiers personnels (`tests/data/sortie.gpx`, `tests/data/gps.csv`) | oui | `Makefile` : la règle de `sortie.gpx` s'arrête avec un message | Corrigé |
