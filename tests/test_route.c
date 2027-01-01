@@ -112,5 +112,10 @@ int main(int argc, char **argv)
     printf("\nSCENARIO C : decalage de 120 m sur les positions 8000 a 8199\n");
     printf("  positions detectees hors parcours : %d sur 200\n", offc);
     printf("  retour sur la trace, erreur < 15 m : a l'indice %d (%d positions apres la fin du decalage)\n", rec, rec - 8200);
+    if (r.raw_points != 13938 || n != 6601 || fabsf(r.total_m - 66000.0f) > 1.0f ||
+        r.truncated || k != 5 || off != 0 || offc != 200) {
+        puts("ECHEC : valeurs du parcours inattendues");
+        return 1;
+    }
     return 0;
 }

@@ -79,5 +79,9 @@ int main(void)
     int n = fit_recover(&fs, &io3, 7200, &w3);
     fclose(src.f); fclose(dst.f);
     printf("recuperation : %d points recuperes sur 7000 ecrits\n", n);
+    if (N != 13938 || r != 0 || written != 13839 || n != 6989) {
+        puts("ECHEC : valeurs FIT inattendues");
+        return 1;
+    }
     return 0;
 }
