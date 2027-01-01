@@ -116,6 +116,7 @@ int main(int argc, char **argv)
     { fctx cf = { fopen("gps.csv", "rb") }; if (cf.f) { cols_load(rd, &cf, &db); fclose(cf.f); } }
     { cols_cfg_t cc; cols_cfg_default(&cc); cols_name_climbs(&db, &cc, &r, E, cl, k); }
     FILE *fp = fopen("replay2.csv", "r"); int pw;
+    if (!fp) { fprintf(stderr, "replay2.csv introuvable\n"); return 2; }
     while (NR < 20000 && fscanf(fp, "%u,%lf,%lf,%lf,%lf,%lf,%d,%d,%d", &R[NR].t, &R[NR].lat, &R[NR].lon, &R[NR].ele, &R[NR].dist, &R[NR].sp, &R[NR].hr, &R[NR].cad, &pw) == 9) NR++;
     fclose(fp);
 
@@ -134,6 +135,10 @@ int main(int argc, char **argv)
     static ui_app_t app;
     ui_app_init(&app, &course);
     int obj0 = ui_app_object_count(&app);
+    if (k < 1 || NR == 0 || R[NR - 1].dist < cl[0].end_m) {
+        fprintf(stderr, "Rejeu impossible : aucune montee, ou replay2.csv ne couvre pas la montee 1\n");
+        return 2;
+    }
 
     /* verite terrain pour la premiere montee, lue dans les donnees brutes */
     const climb_t *c0 = &cl[0];
@@ -143,8 +148,8 @@ int main(int argc, char **argv)
         if (R[i].dist >= c0->start_m && R[i].dist <= c0->end_m) { hr_sum += R[i].hr; hr_n++; t_out = R[i].t; }
     }
     int i0 = 0, i1 = 0;
-    while (i0 < NR - 1 && R[i0].dist < 21000.0) i0++;
-    while (i1 < NR - 1 && R[i1].dist < 36000.0) i1++;
+    while (i0 < NR - 1 && R[i0].dist < c0->start_m - 1000.0) i0++;
+    while (i1 < NR - 1 && R[i1].dist < c0->end_m + 1500.0) i1++;
     printf("MODE %c : parcours de %.1f km a %.1f km, montee 1 = %s (km %.2f a %.2f)\n", mode, R[i0].dist / 1000.0, R[i1].dist / 1000.0, c0->name, c0->start_m / 1000.0, c0->end_m / 1000.0);
 
 
