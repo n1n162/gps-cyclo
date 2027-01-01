@@ -3,3 +3,4 @@
 garmin-fit-sdk==21.222.0
 fitdecode==0.11.0
 osmium==4.3.2
+pillow
